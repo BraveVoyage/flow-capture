@@ -19,6 +19,7 @@ import {
   BODY_PROCESSOR_CHANNELS,
   LOG_CHANNELS,
   MEDIA_PREVIEW_CHANNELS,
+  MCP_CHANNELS,
   PROXY_CHANNELS
 } from './channels'
 import {
@@ -57,6 +58,8 @@ import {
   WebSocketFrame
 } from '../types/proxy'
 import type { BodyProcessorConfig, BodyProcessorResult } from '../types/body-processor'
+import { mcpManager } from '../mcp/server'
+import type { McpStatus, McpTransport } from '../types/mcp'
 
 const trustedSenderIds = new Set<number>()
 
@@ -610,6 +613,73 @@ export function registerProxyHandlers(): void {
     }
   )
 
+  secureHandle(MCP_CHANNELS.GET_STATUS, async (): Promise<ApiResponse<McpStatus>> => {
+    try {
+      return { success: true, data: mcpManager.getStatus() }
+    } catch (error) {
+      return toErrorResponse(error, 'MCP_STATUS_FAILED')
+    }
+  })
+
+  secureHandle(
+    MCP_CHANNELS.SET_ENABLED,
+    async (_, enabled: unknown): Promise<ApiResponse<McpStatus>> => {
+      try {
+        if (typeof enabled !== 'boolean') {
+          return { success: false, error: 'enabled must be a boolean', code: 'INVALID_PARAM' }
+        }
+        return { success: true, data: await mcpManager.setEnabled(enabled) }
+      } catch (error) {
+        return toErrorResponse(error, 'MCP_SET_ENABLED_FAILED')
+      }
+    }
+  )
+
+  secureHandle(MCP_CHANNELS.SET_PORT, async (_, port: unknown): Promise<ApiResponse<McpStatus>> => {
+    try {
+      return { success: true, data: await mcpManager.setPort(validatePort(port)) }
+    } catch (error) {
+      return toErrorResponse(error, 'MCP_SET_PORT_FAILED')
+    }
+  })
+
+  secureHandle(
+    MCP_CHANNELS.GET_CONNECTION_CONFIG,
+    async (_, transport: unknown): Promise<ApiResponse<string>> => {
+      try {
+        if (transport !== 'http' && transport !== 'stdio') {
+          return { success: false, error: 'Invalid MCP transport', code: 'INVALID_PARAM' }
+        }
+        return {
+          success: true,
+          data: await mcpManager.getConnectionConfig(transport as McpTransport)
+        }
+      } catch (error) {
+        return toErrorResponse(error, 'MCP_GET_CONFIG_FAILED')
+      }
+    }
+  )
+
+  secureHandle(MCP_CHANNELS.ROTATE_TOKEN, async (): Promise<ApiResponse<null>> => {
+    try {
+      await mcpManager.rotateToken()
+      return { success: true, data: null }
+    } catch (error) {
+      return toErrorResponse(error, 'MCP_ROTATE_TOKEN_FAILED')
+    }
+  })
+
+  secureHandle(
+    MCP_CHANNELS.TEST_CONNECTION,
+    async (): Promise<ApiResponse<{ toolCount: number }>> => {
+      try {
+        return { success: true, data: await mcpManager.testConnection() }
+      } catch (error) {
+        return toErrorResponse(error, 'MCP_TEST_CONNECTION_FAILED')
+      }
+    }
+  )
+
   console.log('Proxy IPC handlers registered successfully')
 }
 
@@ -649,6 +719,12 @@ export function unregisterProxyHandlers(): void {
   ipcMain.removeHandler(BODY_PROCESSOR_CHANNELS.SAVE_CONFIG)
   ipcMain.removeHandler(BODY_PROCESSOR_CHANNELS.PROCESS)
   ipcMain.removeHandler(BODY_PROCESSOR_CHANNELS.TEST)
+  ipcMain.removeHandler(MCP_CHANNELS.GET_STATUS)
+  ipcMain.removeHandler(MCP_CHANNELS.SET_ENABLED)
+  ipcMain.removeHandler(MCP_CHANNELS.SET_PORT)
+  ipcMain.removeHandler(MCP_CHANNELS.GET_CONNECTION_CONFIG)
+  ipcMain.removeHandler(MCP_CHANNELS.ROTATE_TOKEN)
+  ipcMain.removeHandler(MCP_CHANNELS.TEST_CONNECTION)
   bodyProcessorManager.dispose()
 
   console.log('Proxy IPC handlers unregistered')

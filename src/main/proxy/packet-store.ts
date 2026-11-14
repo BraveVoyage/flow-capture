@@ -16,8 +16,10 @@ import {
   PacketMetadata,
   WebSocketFrame
 } from '../types/proxy'
-import { readFile } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
 import { getSetting } from '../config/settings'
+import { inlineBodyChunk, unavailableBodyChunk, validateChunkRange } from '../mcp/body-chunk'
+import { McpQueryError, type McpBodyChunk } from '../types/mcp'
 import {
   MAX_MEDIA_PREVIEW_FILE_BYTES,
   mediaPreviewCache,
@@ -216,6 +218,67 @@ export class PacketStore {
       requestBodyEncoding: packet.requestBodyEncoding,
       responseBodyEncoding: packet.responseBodyEncoding,
       mediaPreview: await this.buildMediaPreview(packet)
+    }
+  }
+
+  getMetadata(id: string): PacketMetadata | undefined {
+    const packet = this.packets.get(id)
+    return packet ? this.toMetadata(packet) : undefined
+  }
+
+  async readBodyChunk(
+    id: string,
+    direction: 'request' | 'response',
+    offset: number,
+    maxBytes: number
+  ): Promise<McpBodyChunk | undefined> {
+    validateChunkRange(offset, maxBytes)
+    const packet = this.packets.get(id)
+    if (!packet) return undefined
+    if (direction === 'request' || !packet.responseBodyFilePath) {
+      const reason =
+        direction === 'response' && packet.responseBodyFileError
+          ? `Media body is unavailable: ${packet.responseBodyFileError}.`
+          : undefined
+      return inlineBodyChunk(packet, direction, offset, maxBytes, reason)
+    }
+
+    const filePath = packet.responseBodyFilePath
+    let handle: Awaited<ReturnType<typeof open>> | undefined
+    try {
+      handle = await open(filePath, 'r')
+      const metadata = await handle.stat()
+      if (!metadata.isFile()) {
+        return unavailableBodyChunk(packet, direction, offset, 'Media cache entry is not a file.')
+      }
+      if (offset > metadata.size) {
+        throw new McpQueryError('INVALID_OFFSET', 'Body offset exceeds the captured byte length.')
+      }
+      const length = Math.min(maxBytes, metadata.size - offset)
+      const buffer = Buffer.alloc(length)
+      if (length > 0) await handle.read(buffer, 0, length, offset)
+      return {
+        status: 'ok',
+        direction,
+        offset,
+        nextOffset: offset + length,
+        capturedBytes: metadata.size,
+        originalBytes: packet.responseBodySize,
+        truncated: Boolean(packet.responseBodyTruncated),
+        encoding: 'base64',
+        base64: buffer.toString('base64'),
+        mimeType: headerValue(packet.responseHeaders, 'content-type')?.split(';', 1)[0].trim()
+      }
+    } catch (error) {
+      if (error instanceof McpQueryError) throw error
+      return unavailableBodyChunk(
+        packet,
+        direction,
+        offset,
+        'The media body is no longer available in the session cache.'
+      )
+    } finally {
+      await handle?.close().catch(() => undefined)
     }
   }
 
@@ -591,8 +654,8 @@ export class PacketStore {
   }
 
   private insertSorted(id: string, timestamp: number): void {
-    // Binary search for the first index whose timestamp is < the new one
-    // (descending order: newest first). O(log n) search + O(n) splice. The
+    // Binary search in descending (timestamp, id) order, newest first. The id
+    // tie-breaker also gives MCP keyset cursors a stable order. O(log n) search + O(n) splice. The
     // splice memmoves at most MAX_PACKETS (10k) string references, which is
     // microseconds next to the per-packet body processing — a fancier structure
     // is only worth considering if MAX_PACKETS grows by an order of magnitude.
@@ -600,8 +663,12 @@ export class PacketStore {
     let hi = this.sortedIds.length
     while (lo < hi) {
       const mid = (lo + hi) >>> 1
-      const midPacket = this.packets.get(this.sortedIds[mid])
-      if (midPacket && midPacket.timestamp < timestamp) {
+      const midId = this.sortedIds[mid]
+      const midPacket = this.packets.get(midId)
+      const sortsAfter =
+        midPacket &&
+        (midPacket.timestamp < timestamp || (midPacket.timestamp === timestamp && midId < id))
+      if (sortsAfter) {
         hi = mid
       } else {
         lo = mid + 1
@@ -709,7 +776,7 @@ export class PacketStore {
  * unaffected. Example: `api -localhost:8081 -DevSupportManager` shows only URLs
  * containing "api" while hiding React Native dev-tool sockets.
  */
-function matchesUrlPattern(url: string, pattern: string): boolean {
+export function matchesUrlPattern(url: string, pattern: string): boolean {
   const text = url.toLowerCase()
   const includes: string[] = []
   const excludes: string[] = []

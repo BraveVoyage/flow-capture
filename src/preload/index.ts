@@ -11,10 +11,12 @@ import {
   BODY_PROCESSOR_CHANNELS,
   LOG_CHANNELS,
   MEDIA_PREVIEW_CHANNELS,
+  MCP_CHANNELS,
   PROXY_CHANNELS,
   PROXY_EVENTS
 } from '../main/ipc/channels'
 import type { AppMenuCommand } from '../main/types/app-menu'
+import type { McpTransport } from '../main/types/mcp'
 
 // Custom APIs for renderer
 const api = {
@@ -106,6 +108,15 @@ const api = {
       ipcRenderer.invoke(LOG_CHANNELS.SET_MEDIA_BODIES, enabled),
     setMaxDiskUsage: (valueMiB: number) =>
       ipcRenderer.invoke(LOG_CHANNELS.SET_MAX_DISK_USAGE, valueMiB)
+  },
+  mcp: {
+    getStatus: () => ipcRenderer.invoke(MCP_CHANNELS.GET_STATUS),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke(MCP_CHANNELS.SET_ENABLED, enabled),
+    setPort: (port: number) => ipcRenderer.invoke(MCP_CHANNELS.SET_PORT, port),
+    getConnectionConfig: (transport: McpTransport) =>
+      ipcRenderer.invoke(MCP_CHANNELS.GET_CONNECTION_CONFIG, transport),
+    rotateToken: () => ipcRenderer.invoke(MCP_CHANNELS.ROTATE_TOKEN),
+    testConnection: () => ipcRenderer.invoke(MCP_CHANNELS.TEST_CONNECTION)
   },
   appMenu: {
     onCommand: (callback: (command: AppMenuCommand) => void) => {

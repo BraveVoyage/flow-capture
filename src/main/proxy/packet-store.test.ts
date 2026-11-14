@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PacketStore } from './packet-store'
 import { CapturedPacket, WebSocketFrame } from '../types/proxy'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const settingState = vi.hoisted(() => ({
   mediaPreviewMemoryLimitMiB: 5 as 5 | 10 | 20 | 50,
@@ -645,5 +648,33 @@ describe('PacketStore', () => {
     store.addPacket(makePacket({ id: 'ws', protocolType: 'websocket' }))
     store.appendWebSocketFrame('ws', makeFrame({ opcode: 'close', payload: '' }))
     expect(store.finalizeWebSocket('ws', 100)).toEqual({ code: 1005, reason: '' })
+  })
+
+  it('reads file-backed media by byte range and reports cache removal', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'packet-store-mcp-'))
+    const path = join(directory, 'media.bin')
+    writeFileSync(path, Buffer.from([0, 1, 2, 3, 4, 5]))
+    const store = new PacketStore()
+    store.addPacket(
+      makePacket({
+        id: 'file',
+        responseBodyFilePath: path,
+        responseBodySize: 6,
+        responseHeaders: { 'content-type': 'video/mp4' }
+      })
+    )
+    try {
+      const chunk = await store.readBodyChunk('file', 'response', 2, 3)
+      expect(chunk).toMatchObject({ status: 'ok', capturedBytes: 6, nextOffset: 5 })
+      expect(Buffer.from(chunk.base64!, 'base64')).toEqual(Buffer.from([2, 3, 4]))
+      rmSync(path)
+      const missing = await store.readBodyChunk('file', 'response', 0, 3)
+      expect(missing).toMatchObject({
+        status: 'unavailable',
+        reason: expect.stringContaining('cache')
+      })
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })

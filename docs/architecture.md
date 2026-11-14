@@ -27,7 +27,8 @@ captured traffic by device** (one source IP per LAN device) and by app.
 │  │ • PacketList (virtual)  │  ── IPC invoke ──► │ • PacketStore (LRU) │ │
 │  │ • PacketDetail (tabs)   │  ◄─ IPC events ──  │ • IPC handlers      │ │
 │  │ • SettingsPanel /       │                    │ • LogManager        │ │
-│  │   CertWizard            │                    │ • system-proxy      │ │
+│  │   CertWizard / MCP      │                    │ • McpManager        │ │
+│  │                         │                    │ • system-proxy      │ │
 │  │ • device-store /        │                    │ • settings / flags  │ │
 │  │   classify / resource   │                    │ • LAN onboarding    │ │
 │  │                         │                    └────┬────┬──────────┘ │
@@ -43,7 +44,8 @@ captured traffic by device** (one source IP per LAN device) and by app.
 Three languages and four primary architectural layers are involved: Native capture →
 Main coordination/storage → Preload bridge → Renderer presentation. A separate Electron
 utility process executes user-authored display transformations. Capture data flows
-bottom-up, while control calls flow back through the typed preload/IPC boundary.
+bottom-up, while control calls flow back through the typed preload/IPC boundary. A separate
+read-only MCP path serves Main/history data directly to local HTTP or stdio clients.
 
 ---
 
@@ -330,10 +332,42 @@ deleting the oldest closed session as one unit. Quota cleanup protects active/cl
 and ignores unknown files/symlinks; if protected data alone exceeds the quota, persistence
 pauses and reports dropped log lines until cleanup can bring usage back within the limit.
 
+### MCP (`mcp/`)
+
+Provides read-only Model Context Protocol access to the same Main-owned live store and persisted
+sessions, without routing capture data through the Renderer. `CaptureQueryService` exposes six
+tools: `get_capture_status`, `list_capture_sessions`, `search_packets`, `get_packet`,
+`read_packet_body`, and `get_websocket_messages`. The normal model workflow is search → details →
+bounded body/frame reads. Results contain raw captures, never Body Processor output, and never
+include private file paths, LAN setup URLs, or MCP credentials.
+
+The independent HTTP service is off by default and listens only on
+`127.0.0.1:<mcpPort>/mcp` (default 17888), regardless of proxy or LAN state. Official SDK v2
+stateless Streamable HTTP transports support multiple clients. Every request requires a Bearer
+token, validates Host and Origin, and has request/concurrency limits; no CORS or legacy HTTP+SSE
+endpoint is offered. Credentials are generated with 256 random bits and stored separately from
+settings in `<userData>/mcp-credentials.json` with `0600` permissions on Unix. Rotation takes
+effect immediately. Settings IPC can start/stop/reconfigure the service, copy HTTP/stdio configs,
+rotate the token, and run a real SDK connection test.
+
+Opaque live references include the capture generation and use deterministic `(timestamp, id)`
+keyset pages. Historical references contain an opaque session and a validated segment/byte
+location. `HistoryReader` streams schema-v3 JSONL without a full in-memory index, supports
+rotation, malformed/partial records, and bounded byte/time/concurrency budgets. Attachments must
+be regular files in the expected session directory; traversal and symlinks are rejected. Body
+reads default to 64 KiB and cap at 256 KiB, preserving UTF-8 boundaries and using Base64 for
+retained binary. WebSocket reads have frame, payload, and total-page limits. Clear, eviction,
+omission, truncation, and unavailable-cache states remain explicit.
+
+`mcp-stdio.ts` is a separate electron-vite Main entry. The Settings-generated stdio configuration
+runs the app executable with `ELECTRON_RUN_AS_NODE=1` and the bundled script path; an official
+HTTP Client forwards tools list/call between stdin/stdout and the authenticated local service.
+This supports stdio-only MCP clients without a system Node installation or runtime npx download.
+
 ### IPC (`ipc/`)
 
 - `channels.ts` — single source of truth for channel/event names (`PROXY_CHANNELS`,
-  `LOG_CHANNELS`, `BODY_PROCESSOR_CHANNELS`, `APP_MENU_EVENTS`, `PROXY_EVENTS`). Rename in one place.
+  `LOG_CHANNELS`, `BODY_PROCESSOR_CHANNELS`, `MCP_CHANNELS`, `APP_MENU_EVENTS`, `PROXY_EVENTS`). Rename in one place.
 - `handlers.ts` — registers handlers (only if `PROXY_ENABLED`). Calls are accepted
   only from the explicitly authorized top-level renderer/frame, and every payload is
   validated (`validation.ts`) before use; error details are surfaced only in dev.
@@ -347,12 +381,12 @@ pauses and reports dropped log lines until cleanup can bring usage back within t
 - `config/settings.ts` — tiny synchronous JSON of scalar prefs under `userData`:
   `port`, `localHttpsIntercept`, `lanHttpsIntercept`, `captureLocalTraffic`,
   `allowLanAccess`, `persistLogs`, `logRetentionDays`, `persistMediaBodies`,
-  `maxLogDiskUsageMiB`, `mediaPreviewMemoryLimitMiB` and `streamLargeMediaPreviews`, plus
-  the Body Processor enabled state, ordered rules and revision. The media memory setting is
-  restricted to 5/10/20/50 MiB and defaults to 5 MiB; file-backed streaming defaults on.
-  Changes are applied immediately to future captured traffic and do not rewrite existing
-  packet bodies. Local capture, HTTPS interception, LAN access, log persistence,
-  media-body persistence and Body Processor all default off. All access is best-effort
+  `maxLogDiskUsageMiB`, `mediaPreviewMemoryLimitMiB`, `streamLargeMediaPreviews`, `mcpEnabled`
+  and `mcpPort`, plus the Body Processor enabled state, ordered rules and revision. The media
+  memory setting is restricted to 5/10/20/50 MiB and defaults to 5 MiB; file-backed streaming
+  defaults on. Changes are applied immediately to future captured traffic and do not rewrite
+  existing packet bodies. Local capture, HTTPS interception, LAN access, log persistence,
+  media-body persistence, MCP and Body Processor all default off. All access is best-effort
   (a corrupt/unwritable file falls back to defaults).
 - `config/feature-flags.ts` — environment-based flags (see table below).
 
@@ -388,6 +422,9 @@ window.api.proxy = {
 window.api.mediaPreview = { getSettings, setMemoryLimit, setStreamLarge }
 window.api.bodyProcessor = { getConfig, saveConfig, process, test }
 window.api.logs = { getDir, reveal, getSettings, setPersist, setRetention }
+window.api.mcp = {
+  getStatus, setEnabled, setPort, getConnectionConfig, rotateToken, testConnection
+}
 window.api.appMenu = { onCommand(cb) } // subscription returns an unsubscribe fn
 ```
 
@@ -399,8 +436,9 @@ The About entry stays in Main and opens a sandboxed, non-resizable modal window
 with the project icon instead of Electron's platform `about` role.
 
 Capture data types live in `src/main/types/proxy.ts`; Body Processor contracts live in
-`src/main/types/body-processor.ts`. Both are imported directly by the renderer through
-the typed preload boundary. Native-menu commands live in `src/main/types/app-menu.ts`.
+`src/main/types/body-processor.ts`; MCP status and settings contracts live in
+`src/main/types/mcp.ts`. They are imported directly by the renderer through the typed preload
+boundary. Native-menu commands live in `src/main/types/app-menu.ts`.
 
 ---
 
@@ -431,8 +469,9 @@ only** (the i18n scaffold under `i18n/locales/` remains but only `en` is loaded)
   waterfall, and a WebSocket **Messages** tab (full frame list fetched on selection via
   `getWsFrames`, so frames captured while unselected still appear). Text/binary frames are
   processed lazily on expansion; control and continuation frames bypass processing.
-- **SettingsPanel** — log persistence/retention plus ordered Processor rule management,
-  exact/RegExp hostname matchers, four JavaScript editors, formatting, validation and sample tests.
+- **SettingsPanel / McpSettings** — log persistence/retention, ordered Processor rule management,
+  exact/RegExp hostname matchers and editors, plus MCP enable/port/status, HTTP/stdio config copy,
+  token rotation, and real connection testing.
 - **CertWizard** — unified setup for this computer and LAN devices. The LAN tab
   shows the Wi-Fi proxy endpoint, tokenized setup URL, QR code and CA fingerprint;
   the local tab retains automatic/manual platform certificate installation.
@@ -534,6 +573,10 @@ and Waterfall active-interval time-range filtering are applied **client-side** b
   renderer/frame; production errors are sanitized.
 - **Sensitive persistence**: capture logs are opt-in with private permissions and
   bounded queues; system-proxy recovery state is private and atomically replaced.
+- **MCP is local, explicit, and read-only**: it is off by default, never binds beyond loopback,
+  validates Host/Origin, requires a separately persisted Bearer token, and offers no capture or
+  settings mutations. Captured headers/bodies remain sensitive untrusted data; token-bearing
+  client configs must be protected like the captures themselves.
 
 ---
 
@@ -541,11 +584,13 @@ and Waterfall active-interval time-range filtering are applied **client-side** b
 
 - **Two TS projects**: `tsconfig.node.json` (main + preload) and `tsconfig.web.json`
   (renderer). `npm run typecheck` must pass both.
-- **Bundler**: electron-vite (`electron.vite.config.ts`).
+- **Bundler**: electron-vite (`electron.vite.config.ts`) builds the app, Body Processor worker,
+  and independent `mcp-stdio.js` bridge entry.
 - **Native**: `npm run build:native` (`napi build --release`, artifacts → `native/npm/`).
   Changing Rust requires a rebuild — `npm run dev` does not recompile the addon.
-- **Tests**: Vitest, `node` environment, `src/**/*.{test,spec}.ts` — pure logic
-  only (no Electron runtime). Rust tests via `cd native && cargo test --release`.
+- **Tests**: Vitest uses Node by default and jsdom where annotated. MCP suites also exercise real
+  loopback HTTP and spawned stdio official-client calls; they do not require an Electron window.
+  Rust tests run via `cd native && cargo test --release`.
 - **Packaging**: `npm run build:{mac,win,linux}` (electron-builder). Signing /
   notarization / update-feed credentials come from environment variables at build
   time (see README); missing credentials still build, but unsigned.

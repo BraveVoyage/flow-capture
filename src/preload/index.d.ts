@@ -20,6 +20,7 @@ import {
   BodyProcessorResult,
   BodyProcessorTestInput
 } from '../main/types/body-processor'
+import type { McpStatus, McpTransport } from '../main/types/mcp'
 
 interface ProxyAPI {
   start(port: number): Promise<ApiResponse<null>>
@@ -79,6 +80,15 @@ interface LogsAPI {
   setMaxDiskUsage(valueMiB: number): Promise<ApiResponse<LogStorageStatus>>
 }
 
+interface McpAPI {
+  getStatus(): Promise<ApiResponse<McpStatus>>
+  setEnabled(enabled: boolean): Promise<ApiResponse<McpStatus>>
+  setPort(port: number): Promise<ApiResponse<McpStatus>>
+  getConnectionConfig(transport: McpTransport): Promise<ApiResponse<string>>
+  rotateToken(): Promise<ApiResponse<null>>
+  testConnection(): Promise<ApiResponse<{ toolCount: number }>>
+}
+
 interface AppMenuAPI {
   onCommand(callback: (command: AppMenuCommand) => void): () => void
 }
@@ -90,6 +100,7 @@ declare global {
       mediaPreview: MediaPreviewAPI
       bodyProcessor: BodyProcessorAPI
       logs: LogsAPI
+      mcp: McpAPI
       appMenu: AppMenuAPI
     }
   }

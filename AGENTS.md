@@ -7,9 +7,11 @@ This file is the unified entry point for AI coding agents working in this reposi
 Flow Capture is a cross-platform HTTP/HTTPS/WebSocket capture and analysis tool implemented with Electron + TypeScript + Rust. Data flows bottom-up through four layers:
 
 1. `native/src/`: napi-rs native proxy, HTTPS MITM, WebSocket, capture buffers, and timing.
-2. `src/main/`: native module lifecycle, PacketStore, logs, settings, and IPC.
+2. `src/main/`: native module lifecycle, PacketStore, logs, settings, IPC, and the read-only MCP service.
 3. `src/preload/`: a minimal typed API exposed through `contextBridge`.
 4. `src/renderer/`: Vanilla TypeScript UI with no frontend framework.
+
+A companion MCP path in `src/main/mcp/` exposes retained Main/history data through local Streamable HTTP and a packaged stdio bridge; it does not pass through the Renderer.
 
 ## Working conventions
 
@@ -29,7 +31,9 @@ Flow Capture is a cross-platform HTTP/HTTPS/WebSocket capture and analysis tool 
 - Native JS interface: `native/src/lib.rs` and the generated/wrapped `native/npm/index.d.ts` and `native/npm/index.js`.
 - Packet lists carry only `PacketMetadata`; request/response bodies are fetched on demand via `getPacketBody(id)`; do not put large bodies back into real-time IPC batches.
 - WebSocket open metadata is sent with packet batches, while frame/close events use real-time events; historical frames are fetched on demand by connection ID.
-- URL, method, and time filtering run in Main's `PacketStore` (`PacketFilter` has no status field); resource type, view, and grouping run in the Renderer.
+- URL, method, and time filtering run in Main's `PacketStore` (`PacketFilter` has no status field); resource type, view, and grouping run in the Renderer. MCP-specific status/protocol/device filters live in `src/main/mcp/capture-query.ts` and must not be added to `PacketFilter`.
+- MCP contracts live in `src/main/types/mcp.ts`. The server is read-only, off by default, loopback-only, and Bearer-authenticated; credentials live separately in `userData/mcp-credentials.json` (`0600` on Unix). Never expose private media/log paths, the MCP token, mutation tools, or unbounded body/frame responses.
+- Live and historical `packetRef`/cursor values are opaque and generation/session/location aware. Preserve bounded body chunks, WebSocket page budgets, history scan budgets, and explicit truncation/eviction/omission states.
 - Settings live in Electron `userData/settings.json`; reads and writes are best-effort, and the behavior of falling back to defaults for corrupt configuration must be preserved.
 
 ## Common commands
@@ -55,6 +59,7 @@ Do not run repository-wide formatting commands that rewrite unrelated files. Pre
 - Docs only: check relative links and commands; run Prettier checks on changed Markdown.
 - Main/Preload/Renderer: at minimum run the relevant Vitest, `npm run typecheck`, and `npm run lint`.
 - IPC or shared types: in addition to the above, verify the full Main → Preload → Renderer chain and failure responses.
+- MCP: run real official-client HTTP and stdio initialize/list/call tests, auth/Host/Origin tests, live/history/body/WS tests, `npm run build`, and `npm run build:unpack` for the packaged stdio path.
 - Rust: run `cargo fmt --check`, `cargo clippy --release -- -D warnings`, and `cargo test --release`, and run `npm run build:native` to verify the N-API artifacts.
 - Packaging and native resource paths: run `npm run build`, and if necessary run the target platform's `build:unpack` or packaging command.
 

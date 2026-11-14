@@ -3,6 +3,7 @@ import {
   BODY_PROCESSOR_CHANNELS,
   LOG_CHANNELS,
   MEDIA_PREVIEW_CHANNELS,
+  MCP_CHANNELS,
   PROXY_CHANNELS
 } from './channels'
 
@@ -71,6 +72,14 @@ const state = vi.hoisted(() => ({
     execute: vi.fn(),
     dispose: vi.fn()
   },
+  mcpManager: {
+    getStatus: vi.fn(),
+    setEnabled: vi.fn(),
+    setPort: vi.fn(),
+    getConnectionConfig: vi.fn(),
+    rotateToken: vi.fn(),
+    testConnection: vi.fn()
+  },
   installCertificate: vi.fn(),
   revealCertificate: vi.fn(),
   sendCurlRequest: vi.fn()
@@ -114,6 +123,10 @@ vi.mock('../config/settings', () => ({
 
 vi.mock('../body-processor/manager', () => ({
   bodyProcessorManager: state.bodyProcessorManager
+}))
+
+vi.mock('../mcp/server', () => ({
+  mcpManager: state.mcpManager
 }))
 
 vi.mock('../body-processor/script-runtime', () => ({
@@ -662,6 +675,50 @@ describe('registerProxyHandlers', () => {
       delete process.env.ELECTRON_RENDERER_URL
     }
   })
+
+  it('validates and routes MCP settings through the manager', async () => {
+    const status = {
+      enabled: true,
+      running: true,
+      port: 19000,
+      endpoint: 'http://127.0.0.1:19000/mcp'
+    }
+    state.mcpManager.getStatus.mockReturnValue(status)
+    state.mcpManager.setEnabled.mockResolvedValue(status)
+    state.mcpManager.setPort.mockResolvedValue(status)
+    state.mcpManager.getConnectionConfig.mockResolvedValue('{}')
+    state.mcpManager.rotateToken.mockResolvedValue(undefined)
+    state.mcpManager.testConnection.mockResolvedValue({ toolCount: 6 })
+    registerProxyHandlers()
+
+    await expect(invoke(MCP_CHANNELS.GET_STATUS)).resolves.toMatchObject({
+      success: true,
+      data: status
+    })
+    await expect(invoke(MCP_CHANNELS.SET_ENABLED, true)).resolves.toMatchObject({ success: true })
+    await expect(invoke(MCP_CHANNELS.SET_ENABLED, 'yes')).resolves.toMatchObject({
+      success: false,
+      code: 'INVALID_PARAM'
+    })
+    await expect(invoke(MCP_CHANNELS.SET_PORT, 19000)).resolves.toMatchObject({ success: true })
+    await expect(invoke(MCP_CHANNELS.SET_PORT, 0)).resolves.toMatchObject({ success: false })
+    await expect(invoke(MCP_CHANNELS.GET_CONNECTION_CONFIG, 'http')).resolves.toMatchObject({
+      success: true,
+      data: '{}'
+    })
+    await expect(invoke(MCP_CHANNELS.GET_CONNECTION_CONFIG, 'bad')).resolves.toMatchObject({
+      success: false,
+      code: 'INVALID_PARAM'
+    })
+    await expect(invoke(MCP_CHANNELS.ROTATE_TOKEN)).resolves.toMatchObject({ success: true })
+    await expect(invoke(MCP_CHANNELS.TEST_CONNECTION)).resolves.toMatchObject({
+      success: true,
+      data: { toolCount: 6 }
+    })
+    expect(state.mcpManager.setEnabled).toHaveBeenCalledWith(true)
+    expect(state.mcpManager.setPort).toHaveBeenCalledWith(19000)
+    expect(state.mcpManager.getConnectionConfig).toHaveBeenCalledWith('http')
+  })
 })
 
 describe('unregisterProxyHandlers', () => {
@@ -674,6 +731,8 @@ describe('unregisterProxyHandlers', () => {
     expect(ipcMain.removeHandler).toHaveBeenCalledWith(LOG_CHANNELS.SET_MEDIA_BODIES)
     expect(ipcMain.removeHandler).toHaveBeenCalledWith(LOG_CHANNELS.SET_MAX_DISK_USAGE)
     expect(ipcMain.removeHandler).toHaveBeenCalledWith(BODY_PROCESSOR_CHANNELS.TEST)
+    expect(ipcMain.removeHandler).toHaveBeenCalledWith(MCP_CHANNELS.GET_STATUS)
+    expect(ipcMain.removeHandler).toHaveBeenCalledWith(MCP_CHANNELS.TEST_CONNECTION)
     expect(state.bodyProcessorManager.dispose).toHaveBeenCalled()
   })
 })

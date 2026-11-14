@@ -39,6 +39,8 @@ describe('settings', () => {
     expect(settings.getSetting('maxLogDiskUsageMiB')).toBe(1024)
     expect(settings.getSetting('mediaPreviewMemoryLimitMiB')).toBe(5)
     expect(settings.getSetting('streamLargeMediaPreviews')).toBe(true)
+    expect(settings.getSetting('mcpEnabled')).toBe(false)
+    expect(settings.getSetting('mcpPort')).toBe(17888)
   })
 
   it('sanitizes invalid persisted values back to defaults', async () => {
@@ -56,7 +58,9 @@ describe('settings', () => {
         persistMediaBodies: 'yes',
         maxLogDiskUsageMiB: 99,
         mediaPreviewMemoryLimitMiB: 25,
-        streamLargeMediaPreviews: 'yes'
+        streamLargeMediaPreviews: 'yes',
+        mcpEnabled: 'yes',
+        mcpPort: 0
       })
     )
 
@@ -73,6 +77,8 @@ describe('settings', () => {
     expect(settings.getSetting('maxLogDiskUsageMiB')).toBe(1024)
     expect(settings.getSetting('mediaPreviewMemoryLimitMiB')).toBe(5)
     expect(settings.getSetting('streamLargeMediaPreviews')).toBe(true)
+    expect(settings.getSetting('mcpEnabled')).toBe(false)
+    expect(settings.getSetting('mcpPort')).toBe(17888)
   })
 
   it('keeps valid persisted scalar settings', async () => {
@@ -90,7 +96,9 @@ describe('settings', () => {
         persistMediaBodies: true,
         maxLogDiskUsageMiB: 2048,
         mediaPreviewMemoryLimitMiB: 50,
-        streamLargeMediaPreviews: false
+        streamLargeMediaPreviews: false,
+        mcpEnabled: true,
+        mcpPort: 19000
       })
     )
 
@@ -107,6 +115,8 @@ describe('settings', () => {
     expect(settings.getSetting('maxLogDiskUsageMiB')).toBe(2048)
     expect(settings.getSetting('mediaPreviewMemoryLimitMiB')).toBe(50)
     expect(settings.getSetting('streamLargeMediaPreviews')).toBe(false)
+    expect(settings.getSetting('mcpEnabled')).toBe(true)
+    expect(settings.getSetting('mcpPort')).toBe(19000)
   })
 
   it('persists media body and disk quota settings', async () => {

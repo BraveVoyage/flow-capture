@@ -3,6 +3,7 @@ import {
   APP_MENU_EVENTS,
   BODY_PROCESSOR_CHANNELS,
   LOG_CHANNELS,
+  MCP_CHANNELS,
   PROXY_CHANNELS,
   PROXY_EVENTS
 } from '../main/ipc/channels'
@@ -49,6 +50,11 @@ type ExposedApi = {
     setMediaBodies: (enabled: boolean) => Promise<unknown>
     setMaxDiskUsage: (valueMiB: number) => Promise<unknown>
   }
+  mcp: {
+    getStatus: () => Promise<unknown>
+    setEnabled: (enabled: boolean) => Promise<unknown>
+    getConnectionConfig: (transport: 'http' | 'stdio') => Promise<unknown>
+  }
   appMenu: {
     onCommand: (callback: (command: unknown) => void) => () => void
   }
@@ -83,6 +89,9 @@ describe('preload api', () => {
     await api.logs.setRetention(14)
     await api.logs.setMediaBodies(true)
     await api.logs.setMaxDiskUsage(512)
+    await api.mcp.getStatus()
+    await api.mcp.setEnabled(true)
+    await api.mcp.getConnectionConfig('stdio')
     const processorConfig = { enabled: true, rules: [] }
     await api.bodyProcessor.saveConfig(processorConfig)
     const processorContext = {
@@ -105,6 +114,9 @@ describe('preload api', () => {
     expect(state.invoke).toHaveBeenCalledWith(LOG_CHANNELS.SET_RETENTION, 14)
     expect(state.invoke).toHaveBeenCalledWith(LOG_CHANNELS.SET_MEDIA_BODIES, true)
     expect(state.invoke).toHaveBeenCalledWith(LOG_CHANNELS.SET_MAX_DISK_USAGE, 512)
+    expect(state.invoke).toHaveBeenCalledWith(MCP_CHANNELS.GET_STATUS)
+    expect(state.invoke).toHaveBeenCalledWith(MCP_CHANNELS.SET_ENABLED, true)
+    expect(state.invoke).toHaveBeenCalledWith(MCP_CHANNELS.GET_CONNECTION_CONFIG, 'stdio')
     expect(state.invoke).toHaveBeenCalledWith(BODY_PROCESSOR_CHANNELS.SAVE_CONFIG, processorConfig)
     expect(state.invoke).toHaveBeenCalledWith(BODY_PROCESSOR_CHANNELS.PROCESS, processorContext)
   })

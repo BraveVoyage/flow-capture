@@ -17,6 +17,7 @@ import {
   WebSocketFrame
 } from '../types/proxy'
 import { PacketStore } from './packet-store'
+import type { McpBodyChunk } from '../types/mcp'
 import { PROXY_EVENTS } from '../ipc/channels'
 import { disableSystemProxy, enableSystemProxy, isSystemProxyActive } from './system-proxy'
 import { getSetting, setSetting } from '../config/settings'
@@ -717,6 +718,38 @@ export class ProxyManager {
    */
   getPacketBodies(id: string): Promise<PacketBodies | undefined> {
     return this.packetStore.getBodies(id)
+  }
+
+  /**
+   * Get metadata for a single retained packet without its bodies.
+   * @param id - Packet id
+   */
+  getPacketMetadata(id: string): PacketMetadata | undefined {
+    return this.packetStore.getMetadata(id)
+  }
+
+  /**
+   * Read a bounded chunk of a capped body without loading it all into IPC.
+   * @param id - Packet id
+   * @param direction - Request or response body
+   * @param offset - Zero-based byte offset into the captured body
+   * @param maxBytes - Maximum number of bytes to return
+   */
+  readPacketBodyChunk(
+    id: string,
+    direction: 'request' | 'response',
+    offset: number,
+    maxBytes: number
+  ): Promise<McpBodyChunk | undefined> {
+    return this.packetStore.readBodyChunk(id, direction, offset, maxBytes)
+  }
+
+  getCaptureGeneration(): number {
+    return this.captureGeneration
+  }
+
+  getCaptureHealth(): CaptureHealth {
+    return { ...this.captureHealth }
   }
 
   /**

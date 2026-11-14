@@ -11,6 +11,7 @@ import { app } from 'electron'
 import { join } from 'path'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { DEFAULT_PROXY_PORT } from '../types/proxy'
+import { DEFAULT_MCP_PORT } from '../types/mcp'
 import {
   MAX_BODY_PROCESSOR_SCRIPT_BYTES,
   type BodyProcessorConfig,
@@ -56,6 +57,10 @@ interface PersistedSettings {
   mediaPreviewMemoryLimitMiB: 5 | 10 | 20 | 50
   /** Whether complete audio/video responses may spill to the private session cache. */
   streamLargeMediaPreviews: boolean
+  /** Whether the loopback-only, read-only MCP server starts with the app. */
+  mcpEnabled: boolean
+  /** Loopback TCP port for the local MCP Streamable HTTP endpoint. */
+  mcpPort: number
   /** User-authored display-only HTTP/WebSocket body processor rules. */
   bodyProcessorEnabled: boolean
   bodyProcessorRules: BodyProcessorRule[]
@@ -74,6 +79,8 @@ const DEFAULTS: PersistedSettings = {
   maxLogDiskUsageMiB: 1024,
   mediaPreviewMemoryLimitMiB: 5,
   streamLargeMediaPreviews: true,
+  mcpEnabled: false,
+  mcpPort: DEFAULT_MCP_PORT,
   bodyProcessorEnabled: false,
   bodyProcessorRules: [],
   bodyProcessorRevision: 0
@@ -145,6 +152,8 @@ function sanitizeSettings(value: RawPersistedSettings): PersistedSettings {
       typeof value.streamLargeMediaPreviews === 'boolean'
         ? value.streamLargeMediaPreviews
         : DEFAULTS.streamLargeMediaPreviews,
+    mcpEnabled: typeof value.mcpEnabled === 'boolean' ? value.mcpEnabled : DEFAULTS.mcpEnabled,
+    mcpPort: validInt(value.mcpPort, 1, 65535) ? value.mcpPort : DEFAULTS.mcpPort,
     bodyProcessorEnabled:
       typeof value.bodyProcessorEnabled === 'boolean'
         ? value.bodyProcessorEnabled

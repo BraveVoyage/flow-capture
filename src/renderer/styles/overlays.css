@@ -1566,3 +1566,49 @@
     }
   }
 }
+
+@layer components {
+  .mcp-port-control,
+  .mcp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+  }
+
+  .mcp-port-control {
+    align-items: center;
+  }
+
+  .mcp-status[data-state='running'] {
+    color: var(--ui-success);
+  }
+
+  .mcp-status[data-state='error'] {
+    color: var(--ui-danger);
+  }
+
+  .mcp-endpoint {
+    display: block;
+    margin-top: var(--ui-space-1);
+    overflow-wrap: anywhere;
+  }
+
+  .mcp-config {
+    width: 100%;
+    min-height: 180px;
+    box-sizing: border-box;
+    resize: vertical;
+    border: 1px solid var(--ui-border-default);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-code-background);
+    color: var(--ui-text-primary);
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-font-size-11);
+    line-height: 1.5;
+    padding: var(--ui-space-3);
+  }
+
+  .mcp-actions {
+    margin-top: var(--ui-space-3);
+  }
+}

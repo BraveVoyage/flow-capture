@@ -49,6 +49,14 @@ interface TestApi {
     setMaxDiskUsage: ReturnType<typeof vi.fn>
     reveal: ReturnType<typeof vi.fn>
   }
+  mcp: {
+    getStatus: ReturnType<typeof vi.fn>
+    setEnabled: ReturnType<typeof vi.fn>
+    setPort: ReturnType<typeof vi.fn>
+    getConnectionConfig: ReturnType<typeof vi.fn>
+    rotateToken: ReturnType<typeof vi.fn>
+    testConnection: ReturnType<typeof vi.fn>
+  }
 }
 
 function installApi(): TestApi {
@@ -126,6 +134,22 @@ function installApi(): TestApi {
         data: { usedBytes: 128 * 1024 * 1024, quotaBytes: 512 * 1024 * 1024 }
       }),
       reveal: vi.fn().mockResolvedValue({ success: true, data: null })
+    },
+    mcp: {
+      getStatus: vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          enabled: false,
+          running: false,
+          port: 17888,
+          endpoint: 'http://127.0.0.1:17888/mcp'
+        }
+      }),
+      setEnabled: vi.fn(),
+      setPort: vi.fn(),
+      getConnectionConfig: vi.fn().mockResolvedValue({ success: true, data: '{}' }),
+      rotateToken: vi.fn(),
+      testConnection: vi.fn()
     }
   }
   ;(window as never as { api: typeof api }).api = api

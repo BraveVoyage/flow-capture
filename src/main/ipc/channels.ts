@@ -57,6 +57,15 @@ export const BODY_PROCESSOR_CHANNELS = {
   TEST: 'body-processor:test'
 } as const
 
+export const MCP_CHANNELS = {
+  GET_STATUS: 'mcp:get-status',
+  SET_ENABLED: 'mcp:set-enabled',
+  SET_PORT: 'mcp:set-port',
+  GET_CONNECTION_CONFIG: 'mcp:get-connection-config',
+  ROTATE_TOKEN: 'mcp:rotate-token',
+  TEST_CONNECTION: 'mcp:test-connection'
+} as const
+
 export const APP_MENU_EVENTS = {
   COMMAND: 'app-menu:command'
 } as const
@@ -77,3 +86,4 @@ export type ProxyEvent = keyof typeof PROXY_EVENTS
 export type MediaPreviewChannel = keyof typeof MEDIA_PREVIEW_CHANNELS
 export type LogChannel = keyof typeof LOG_CHANNELS
 export type BodyProcessorChannel = keyof typeof BODY_PROCESSOR_CHANNELS
+export type McpChannel = keyof typeof MCP_CHANNELS

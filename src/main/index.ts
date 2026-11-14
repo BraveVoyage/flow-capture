@@ -11,6 +11,7 @@ import { APP_MENU_EVENTS } from './ipc/channels'
 import type { AppMenuCommand } from './types/app-menu'
 import { showAboutDialog } from './about-dialog'
 import { mediaPreviewCache, registerMediaPreviewScheme } from './media/media-preview-cache'
+import { mcpManager } from './mcp/server'
 
 // In development the app name defaults to the Electron binary ("Electron"),
 // which leaks into the macOS app menu (About/Hide/Quit) and notifications.
@@ -167,6 +168,7 @@ app.whenReady().then(async () => {
 
   // Register proxy IPC handlers
   registerProxyHandlers()
+  await mcpManager.initialize()
 
   // Replace Electron's generic defaults with the native, capture-oriented menu.
   // Menu actions are dispatched to the renderer so they reuse the same validation,
@@ -267,8 +269,7 @@ app.on('before-quit', (event) => {
   }, SHUTDOWN_TIMEOUT_MS)
   watchdog.unref()
 
-  void proxyManager
-    .dispose()
+  void Promise.all([proxyManager.dispose(), mcpManager.dispose()])
     .catch((error) => console.error('Error during shutdown cleanup:', error))
     .finally(() => {
       clearTimeout(watchdog)

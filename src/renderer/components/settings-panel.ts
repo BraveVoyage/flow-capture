@@ -1,4 +1,4 @@
-/** Application settings dialog: capture logs and display-only body processors. */
+/** Application settings dialog: capture logs, body processors, and local MCP access. */
 
 import { createDialogShell, type DialogShell } from '../ui/dialog'
 import { formatBytes } from '../src/http-utils'
@@ -12,17 +12,19 @@ import {
   type BodyProcessorTestInput
 } from '../../main/types/body-processor'
 import { ProcessorCodeEditor, validateProcessorScriptSyntax } from './processor-code-editor'
+import { McpSettings } from './mcp-settings'
 
 const MIN_RETENTION_DAYS = 1
 const MAX_RETENTION_DAYS = 365
 const MIN_LOG_DISK_USAGE_MIB = 100
 const MAX_LOG_DISK_USAGE_MIB = 102400
 
-type SettingsTab = 'logs' | 'processor'
+type SettingsTab = 'logs' | 'processor' | 'mcp'
 
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: 'logs', label: 'Logs' },
-  { id: 'processor', label: 'Processor' }
+  { id: 'processor', label: 'Processor' },
+  { id: 'mcp', label: 'MCP' }
 ]
 
 const SCRIPT_TABS: Array<{ key: BodyProcessorScriptKey; label: string }> = [
@@ -35,6 +37,7 @@ const SCRIPT_TABS: Array<{ key: BodyProcessorScriptKey; label: string }> = [
 export class SettingsPanel {
   private readonly shell: DialogShell
   private readonly container: HTMLDialogElement
+  private readonly mcpSettings: McpSettings
   private activeSettingsTab: SettingsTab = 'logs'
   private retentionDays = 7
   private maxLogDiskUsageMiB = 1024
@@ -62,6 +65,7 @@ export class SettingsPanel {
       }
     })
     this.container = this.shell.dialog
+    this.mcpSettings = new McpSettings((message, isError) => this.onStatus(message, isError))
     this.shell.dialog.querySelector('.ui-dialog__surface')?.classList.add('settings-panel')
     this.renderSkeleton()
     this.shell.show()
@@ -78,7 +82,9 @@ export class SettingsPanel {
     this.configureSettingsPanel(logsPanel, 'logs')
     const processorPanel = this.renderBodyProcessorSection()
     this.configureSettingsPanel(processorPanel, 'processor')
-    content.append(this.renderSettingsTabs(), logsPanel, processorPanel)
+    const mcpPanel = this.mcpSettings.getElement()
+    this.configureSettingsPanel(mcpPanel, 'mcp')
+    content.append(this.renderSettingsTabs(), logsPanel, processorPanel, mcpPanel)
 
     this.shell.content.classList.add('settings-content')
     this.shell.content.replaceChildren(content)
@@ -1282,7 +1288,12 @@ export class SettingsPanel {
   }
 
   private async load(): Promise<void> {
-    await Promise.all([this.loadMediaPreview(), this.loadLogs(), this.loadProcessor()])
+    await Promise.all([
+      this.loadMediaPreview(),
+      this.loadLogs(),
+      this.loadProcessor(),
+      this.mcpSettings.load()
+    ])
   }
 
   private async loadMediaPreview(): Promise<void> {

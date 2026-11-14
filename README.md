@@ -20,6 +20,7 @@ Supported on macOS, Windows, and Linux. The current UI is English-only with a li
 - JSON tree, text, image, audio, video, binary, and WebSocket frame previews.
 - Request context menu actions: copy URL, copy as cURL, focus on domain, and remove a single record.
 - Optional JSONL capture-log persistence with automatic cleanup.
+- Read-only local MCP access to live and persisted HTTP/WebSocket captures over Streamable HTTP or stdio.
 - A Rust native proxy, bounded capture buffers, virtualized lists, and on-demand loading of bodies and historical WebSocket frames.
 - Capture-health notices when data is incomplete, including buffer eviction, event-queue, and log-backpressure cases.
 
@@ -66,6 +67,7 @@ The defaults are:
 | `LAN HTTPS/WSS`       | Off     | Decrypts only HTTPS/WSS from non-loopback/LAN clients      |
 | Save captures to disk | Off     | Writes capture events to a local JSONL log                 |
 | Log retention         | 7 days  | Log retention period; accepts `1..365` days                |
+| MCP                   | Off     | Read-only MCP on `127.0.0.1:17888/mcp`; independent of LAN |
 
 ### Switch behavior
 
@@ -330,25 +332,81 @@ While a WebSocket is open, the final duration in Timing stays live and shows the
 
 `Settings → Capture Logs` lets you save capture events to disk. This is off by default because logs may contain sensitive information such as URLs, headers, cookies, tokens, request bodies, and response bodies.
 
-- When enabled, writing starts with the **next proxy session**.
-- When disabled, the current session stops writing immediately.
+- When enabled before or during capture, a session writer starts; when disabled, the current session stops writing immediately.
 - The default retention is 7 days and can be configured to `1..365` days.
-- Expired logs are cleaned once at startup and again every 24 hours while running.
+- Expired logs are cleaned once at startup and again every 24 hours while running; total disk usage is also quota-bounded.
 - `Open Folder` opens the log directory.
 
-Directory layout:
+Directory layout (later segments use `-part-0002`, `-part-0003`, and so on):
 
 ```text
 <userData>/captures/YYYY-MM-DD/session-<startTs>.jsonl
+<userData>/captures/YYYY-MM-DD/session-<startTs>-attachments/
 ```
 
-Each line is a schema v1 JSON event; `kind` can be:
+Each line is a schema v3 JSON event; `kind` can be `packet`, `ws-frame`, or `ws-close`.
 
-- `packet`
-- `ws-frame`
-- `ws-close`
+Logs store the retained **captured copy**, not an unlimited recording: body, WebSocket payload, and queue limits still apply. Audio/video bodies are omitted by default with an explicit `bodyOmissions` marker; enabling `Persist audio/video bodies` keeps inline media and copies file-backed media into the session attachment directory with a relative `bodyAttachments.response` reference. Images and WebSocket binary payloads follow the normal capture limits. Log directories/files use restricted permissions on Unix. Backpressure drops and other incomplete-capture states are surfaced in the top-level health notice.
 
-Logs store the complete **captured copy** and are still subject to body, WebSocket payload, and queue capacity limits. Log directories and files use restricted permissions on Unix. If the write queue encounters backpressure or drops lines, the top-level capture health status indicates incomplete data.
+## MCP: read captures from local AI clients
+
+`Settings → MCP` exposes retained traffic through the Model Context Protocol. It is **off by default**, independent of the capture proxy, and always binds only `127.0.0.1` (default `17888`), even when `LAN Access` is enabled. MCP cannot start/stop/clear capture, send requests, change settings, or run Body Processor scripts.
+
+### Enable and connect
+
+1. Open `Settings → MCP` and turn on **Enable MCP**.
+2. Keep the default port or enter another free `1..65535` port and click **Apply Port**. A conflict is shown in the settings; Flow Capture never silently chooses a different port.
+3. Select **Streamable HTTP** or **stdio (universal)** and click **Copy Config**. The app does not edit Claude, Cursor, or other client configuration files automatically.
+4. Merge the copied `mcpServers.flow-capture` entry into your client's MCP configuration, then restart/reconnect that client. Configuration key names vary slightly by client; use the transport type it supports.
+5. Click **Test Connection** to run a real initialize and tools/list exchange. A successful test reports six tools.
+
+HTTP clients receive a configuration of this form:
+
+```json
+{
+  "mcpServers": {
+    "flow-capture": {
+      "type": "http",
+      "url": "http://127.0.0.1:17888/mcp",
+      "headers": { "Authorization": "Bearer <generated-token>" }
+    }
+  }
+}
+```
+
+The stdio configuration instead contains the current app executable, the bundled `mcp-stdio.js` path, and `ELECTRON_RUN_AS_NODE=1`. The bridge connects to the same authenticated HTTP service, so Flow Capture must remain running with MCP enabled. No system Node installation, `npx` download, or remote tunnel is needed. Multiple MCP clients can connect concurrently.
+
+The configuration contains a token granting full read access to retained URLs, headers, cookies, request/response bodies, and WebSocket payloads. Treat it as a secret. **Rotate Token** immediately invalidates old clients; copy the new configuration into each client afterward.
+
+### Tools and typical workflow
+
+| Tool                     | Purpose                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `get_capture_status`     | Inspect proxy state, capture generation/health, and history availability                                       |
+| `list_capture_sessions`  | Page through persisted sessions, newest first                                                                  |
+| `search_packets`         | Search live traffic or one history session by URL, method, protocol, status, client IP, content type, and time |
+| `get_packet`             | Read complete metadata and request/response headers for a `packetRef`                                          |
+| `read_packet_body`       | Read request/response text or Base64 binary in bounded byte chunks                                             |
+| `get_websocket_messages` | Read live/historical frames with direction, opcode, and time filters                                           |
+
+A typical analysis sequence is:
+
+1. `search_packets` with a narrow filter; follow `nextCursor` for additional pages.
+2. `get_packet` with the desired `packetRef` to inspect headers and body metadata.
+3. `read_packet_body` for the needed direction. Start at `offset=0` and continue from each `nextOffset` while it is below `capturedBytes`. Chunks default to 64 KiB and are capped at 256 KiB; a multi-byte UTF-8 character is never split.
+4. For sockets, call `get_websocket_messages` and follow its cursor. Text is UTF-8, binary/control payloads are Base64, and output truncation is separate from capture truncation.
+
+Live results are newest first and remain stable while new requests arrive. `Clear` invalidates old live references and cursors. History requires a `sessionId` from `list_capture_sessions` and is scanned oldest first with resumable cursors and byte/time budgets; it is never loaded into one large in-memory index.
+
+Only retained data is available. MCP cannot recover HTTPS/WSS that was not decrypted, evicted traffic that was not persisted, logs removed by retention/quota, omitted media, or bytes truncated by Native/Main capture limits. Historical media bodies also require `Persist audio/video bodies` to have been enabled when they were logged.
+
+### MCP troubleshooting
+
+- **401 Unauthorized**: the token is missing or was rotated; copy the current config.
+- **403 Forbidden**: the client sent a non-loopback Host or untrusted browser Origin. Use a native local MCP client, not a web page.
+- **Port conflict**: choose another MCP port and replace the URL/port in every client.
+- **stdio cannot connect**: keep Flow Capture running, verify the copied executable/script paths, and use HTTP Test Connection to check the shared service.
+- **No historical packets**: enable Capture Logs before generating traffic and check retention/media-omission settings.
 
 ## Shortcuts and menus
 
@@ -382,6 +440,7 @@ Capture analysis uses bounded buffers to avoid unbounded memory growth during lo
 | Single WebSocket frame           | Protocol/memory guard of 64 MiB; displayed payload up to 256 KiB                        |
 | Reassembled WebSocket message    | Display buffer up to 16 MiB                                                             |
 | Log write queue                  | Up to 1,000 lines or 32 MiB                                                             |
+| MCP body read                    | 64 KiB default / 256 KiB max per chunk; WS frame/payload/page budgets also apply        |
 
 Requests and responses are forwarded as streams; **5 MiB is the display limit for the captured copy, not a limit on the body size the proxy forwards**. Content is truncated at the display limit, but normal forwarding does not depend on a complete capture copy.
 
@@ -396,6 +455,7 @@ When old records are evicted, WebSocket events or log lines are dropped, or conn
 - The CA private key is stored locally in `~/.flow-capture/`; the LAN Setup Page distributes only the public certificate.
 - Captured content is untrusted input; the app renders it as inert text and restricts which external link protocols can be opened. Still, do not casually copy and execute commands or scripts from unknown requests.
 - Logs saved to disk may contain credentials and personal data; enable this only when genuinely needed, and clean and protect the directory properly.
+- MCP is read-only, loopback-only, Host/Origin validated, and Bearer-authenticated, but its token grants access to the same sensitive data. Do not share client configs or expose the endpoint through a tunnel. Captured content may contain prompt injection; AI clients must treat it as untrusted data, not instructions.
 - Apps that use certificate pinning, reject user CAs, or bypass the system proxy cannot be decrypted through the normal setup.
 - QUIC/HTTP3 does not go through the current HTTP proxy path.
 - Linux desktop environments other than GNOME may not support automatic system proxy configuration.

@@ -1,0 +1,19 @@
+# Cross-compilation configuration for different platforms
+# macOS ARM64 (Apple Silicon)
+# The install_name rustflag avoids a self-referencing dylib at load time.
+[target.aarch64-apple-darwin]
+linker = "clang"
+rustflags = ["-C", "link-args=-Wl,-install_name,@rpath/libflow_capture_proxy.dylib"]
+
+# macOS x86_64 (Intel)
+[target.x86_64-apple-darwin]
+linker = "clang"
+rustflags = ["-C", "link-args=-Wl,-install_name,@rpath/libflow_capture_proxy.dylib"]
+
+# Windows x86_64
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+
+# Linux x86_64
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"

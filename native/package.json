@@ -1,0 +1,9 @@
+{
+  "name": "flow-capture-proxy",
+  "version": "0.1.0",
+  "description": "Native proxy module for Flow Capture",
+  "main": "npm/index.js",
+  "napi": {
+    "name": "flow_capture_proxy"
+  }
+}

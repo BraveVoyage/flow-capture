@@ -1,0 +1,18 @@
+@import './base.css';
+@import './tokens.css';
+@import './primitives.css';
+@import './shell.css';
+@import './packet-list.css';
+@import './packet-detail.css';
+@import './overlays.css';
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

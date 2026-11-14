@@ -1,14 +1,22 @@
-appId: com.electron.app
-productName: flow-capture
+appId: com.flowcapture.app
+productName: Flow Capture
 directories:
   buildResources: build
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!assets/*'
+  - '!build/*'
+  - '!dist/*'
+  - '!docs/*'
+  - '!native/*'
+  - '!out/*.tsbuildinfo'
+  - '!scripts/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.editorconfig,.eslintcache,.gitignore,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md,CLAUDE.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,tsconfig.web.tsbuildinfo}'
+  - '!{vitest.config.ts,eslint.config.mjs}'
 asarUnpack:
   - resources/**
 win:
@@ -19,13 +27,18 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
-  extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+  # Notarization is opt-in: set it to true (or remove this line) once the Apple
+  # credentials below are present in the environment. Kept false so local/CI
+  # builds without credentials don't fail or hang.
+  #   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+  # Code signing is picked up automatically from CSC_LINK / CSC_KEY_PASSWORD.
   notarize: false
+  extendInfo:
+    CFBundleName: Flow Capture
 dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
@@ -33,13 +46,27 @@ linux:
     - AppImage
     - snap
     - deb
-  maintainer: electronjs.org
+  maintainer: BraveVoyage
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}
-npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
+npmRebuild: true
+extraResources:
+  # Ship only the .node binary matching the target arch (index.js picks the
+  # platform-suffixed binding at runtime; the bare flow_capture_proxy.node is a
+  # plain `napi build` artifact that nothing loads).
+  - from: native/npm
+    to: native/npm
+    filter:
+      - index.js
+      - index.d.ts
+      - flow_capture_proxy.*${arch}*.node
+# Auto-update feed. Uncomment and set a real URL once a generic update server is
+# ready. Kept disabled so builds don't fail when FLOW_CAPTURE_UPDATE_URL is unset.
+# The app currently does not invoke electron-updater, so this has no runtime
+# effect.
+# publish:
+#   provider: generic
+#   url: ${env.FLOW_CAPTURE_UPDATE_URL}
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

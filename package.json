@@ -1,41 +1,60 @@
 {
   "name": "flow-capture",
   "version": "1.0.0",
-  "description": "A minimal Electron application with TypeScript",
+  "description": "网络流量抓包分析工具",
   "main": "./out/main/index.js",
-  "author": "example.com",
-  "homepage": "https://electron-vite.org",
+  "author": "Flow Capture Team",
+  "homepage": "https://github.com/BraveVoyage/flow-capture",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
-    "format": "prettier --write .",
-    "lint": "eslint --cache .",
+    "format": "prettier --check .",
+    "gen:icons": "node scripts/generate-icons.mjs",
+    "lint": "eslint --cache . && npm run lint:ui",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "start": "electron-vite preview",
+    "predev": "node scripts/patch-dev-app-name.mjs",
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "npm run build && electron-builder --mac",
-    "build:linux": "npm run build && electron-builder --linux"
+    "build:linux": "npm run build && electron-builder --linux",
+    "build:native": "cd native && napi build --platform --release && node ../scripts/copy-native-artifacts.mjs",
+    "lint:ui": "node scripts/check-renderer-ui.mjs"
   },
   "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
-    "electron-updater": "^6.3.9"
+    "codemirror": "^6.0.2",
+    "prismjs": "^1.30.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",
     "@electron-toolkit/eslint-config-ts": "^3.1.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
+    "@napi-rs/cli": "^2.18.0",
     "@types/node": "^22.19.1",
-    "electron": "^39.2.6",
+    "@types/prismjs": "^1.26.6",
+    "@types/qrcode": "^1.5.6",
+    "axe-core": "^4.12.1",
+    "electron": "^43.4.0",
     "electron-builder": "^26.0.12",
     "electron-vite": "^5.0.0",
     "eslint": "^9.39.1",
-    "prettier": "^3.7.4",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.9.6",
+    "sharp": "^0.35.2",
     "typescript": "^5.9.3",
-    "vite": "^7.2.6"
+    "vite": "^7.2.6",
+    "vitest": "^3.2.4"
   }
 }

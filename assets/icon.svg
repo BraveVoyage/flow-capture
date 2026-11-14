@@ -1,0 +1,65 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Vibrant squircle background: blue -> violet -> brand pink (diagonal) -->
+    <linearGradient id="bg" x1="140" y1="120" x2="900" y2="904" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2b8bff"/>
+      <stop offset="0.52" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#f4368c"/>
+    </linearGradient>
+
+    <!-- Soft top-left sheen for depth -->
+    <radialGradient id="sheen" cx="0.3" cy="0.24" r="0.85">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Vertical gloss to lift the upper half -->
+    <linearGradient id="gloss" x1="512" y1="100" x2="512" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Brand gradient for the centre aperture, echoing the background flow -->
+    <linearGradient id="aperture" x1="478" y1="478" x2="546" y2="546" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2b8bff"/>
+      <stop offset="1" stop-color="#f4368c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background tile -->
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#gloss)"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#sheen)"/>
+  <!-- Crisp inner edge highlight -->
+  <rect x="103" y="103" width="818" height="818" rx="187" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+
+  <!-- Two white flow streams crossing through the centre capture node.
+       Each cubic is built so its curve midpoint lands exactly on (512,512). -->
+  <g fill="none" stroke-linecap="round">
+    <!-- Subtle dark halo to lift the white strokes off the bright background -->
+    <g stroke="#1a1f3a" stroke-opacity="0.18" stroke-width="60">
+      <path d="M240 330 C430 300 594 724 784 694"/>
+      <path d="M784 330 C594 300 430 724 240 694"/>
+    </g>
+    <!-- Solid strokes -->
+    <g stroke="#ffffff" stroke-width="42">
+      <path d="M240 330 C430 300 594 724 784 694"/>
+      <path d="M784 330 C594 300 430 724 240 694"/>
+    </g>
+  </g>
+
+  <!-- Endpoint nodes: solid white dots capping each stream (network endpoints) -->
+  <g fill="#ffffff">
+    <circle cx="240" cy="330" r="34"/>
+    <circle cx="784" cy="694" r="34"/>
+    <circle cx="784" cy="330" r="34"/>
+    <circle cx="240" cy="694" r="34"/>
+  </g>
+
+  <!-- Centre capture node: white halo + solid lens with a brand-gradient aperture -->
+  <circle cx="512" cy="512" r="108" fill="#ffffff" opacity="0.16"/>
+  <circle cx="512" cy="512" r="80" fill="#ffffff"/>
+  <circle cx="512" cy="512" r="34" fill="url(#aperture)"/>
+  <circle cx="512" cy="512" r="13" fill="#ffffff"/>
+</svg>

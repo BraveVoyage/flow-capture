@@ -25,7 +25,7 @@ describe('parseCloseFrame', () => {
   })
 
   it('decodes multi-byte UTF-8 reasons', () => {
-    expect(parseCloseFrame(closePayload(4000, '超时'))).toEqual({ code: 4000, reason: '超时' })
+    expect(parseCloseFrame(closePayload(4000, 'café'))).toEqual({ code: 4000, reason: 'café' })
   })
 
   it('treats an empty payload as no status', () => {
@@ -66,10 +66,11 @@ describe('closeCodeInfo', () => {
 describe('localizedCloseName', () => {
   // A translate fn that "knows" only 1000, echoing the key back otherwise (the
   // real i18n.t miss behavior).
-  const t = (key: string): string => (key === 'packet.detail.wsClose.codes.1000' ? '正常关闭' : key)
+  const t = (key: string): string =>
+    key === 'packet.detail.wsClose.codes.1000' ? 'Normal Closure (override)' : key
 
   it('uses the locale override when present', () => {
-    expect(localizedCloseName(1000, t)).toBe('正常关闭')
+    expect(localizedCloseName(1000, t)).toBe('Normal Closure (override)')
   })
 
   it('falls back to the English name on a locale miss', () => {

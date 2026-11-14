@@ -2586,13 +2586,13 @@ mod tests {
     #[test]
     fn body_preview_preserves_utf8_across_chunk_boundaries() {
         let mut preview = CapturedBodyPreview::new();
-        let bytes = "你好".as_bytes();
+        let bytes = "café".as_bytes();
         preview.observe(&bytes[..2]);
         preview.observe(&bytes[2..4]);
         preview.observe(&bytes[4..]);
 
         let stored = preview.into_storage(Some("application/json; charset=utf-8"), false);
-        assert_eq!(stored.body.as_deref(), Some("你好"));
+        assert_eq!(stored.body.as_deref(), Some("café"));
         assert_eq!(stored.size, bytes.len() as i64);
         assert!(!stored.truncated);
         assert_eq!(stored.encoding, "utf8");
@@ -2737,7 +2737,7 @@ mod tests {
     fn body_preview_truncation_drops_incomplete_utf8_suffix() {
         let mut preview = CapturedBodyPreview::new();
         preview.observe(&vec![b'a'; MAX_CAPTURE_BODY - 1]);
-        preview.observe("界".as_bytes());
+        preview.observe("—".as_bytes());
 
         let stored = preview.into_storage(Some("text/plain"), false);
         assert_eq!(

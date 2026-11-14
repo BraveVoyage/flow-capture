@@ -1,121 +1,104 @@
-# Renderer UI / DOM 规范
+# Renderer UI / DOM Guidelines
 
-本文定义 `src/renderer/` 的 DOM、样式、交互和可访问性约束。Renderer 使用 Vanilla
-TypeScript；新增 UI 应复用现有 primitive，不引入并行的组件体系。
+This document defines the DOM, styling, interaction, and accessibility constraints for `src/renderer/`. The Renderer uses Vanilla TypeScript; new UI should reuse existing primitives and must not introduce a parallel component system.
 
-## 1. 安全边界
+## 1. Security boundaries
 
-- URL、Header、Body、WebSocket payload、设备名和应用名均视为不可信输入。
-- 默认使用 `textContent`、`createTextNode()`、属性 setter 和类型化 DOM API；不得通过模板字符串
-  拼接不可信 HTML。
-- 禁止 `outerHTML`、`insertAdjacentHTML()`、`document.write()` 和非白名单 `innerHTML` 写入。
-- 唯一 `innerHTML` 白名单是 `PacketDetail` 将 `Prism.highlight()` 的返回值写入新建的 `<code>`；
-  输入不得绕过 Prism 或复用该路径渲染任意 HTML。
-- Renderer 不直接访问 Node/Electron API，只通过 `window.api` 使用 Preload 暴露的最小接口。
-- 外链继续使用受控协议；新窗口必须设置 `noopener,noreferrer`。
+- URLs, headers, bodies, WebSocket payloads, device names, and app names are all untrusted input.
+- Use `textContent`, `createTextNode()`, property setters, and typed DOM APIs by default; do not build untrusted HTML through template strings.
+- `outerHTML`, `insertAdjacentHTML()`, `document.write()`, and non-allowlisted `innerHTML` writes are forbidden.
+- The only `innerHTML` allowlist is `PacketDetail` writing the return value of `Prism.highlight()` into a newly created `<code>`; input must not bypass Prism or reuse that path to render arbitrary HTML.
+- The Renderer must not access Node/Electron APIs directly; it uses only the minimal interface exposed by Preload through `window.api`.
+- External links continue to use controlled protocols; new windows must set `noopener,noreferrer`.
 
-## 2. 结构与命名
+## 2. Structure and naming
 
-- 优先使用语义元素：页面主体用 `main`，标题用正确层级的 heading，操作使用 `button`，字段使用
-  `label`，键值数据使用 `table`，步骤使用 `ol`。
-- 只有原生语义不足时才增加 ARIA；不要用 `div` 模拟按钮、选项卡或菜单项。
-- 共享 primitive 使用 `ui-*` 前缀，并采用 `block__element--modifier`：例如
-  `ui-dialog__footer`、`ui-button--danger`。
-- 业务组件沿用稳定 block 名：`packet-*`、`detail-*`、`filter-*`、`ws-*`。不要引入仅描述
-  颜色或位置的类名。
-- 稳定状态使用语义属性：
-  - 控件开关状态：`aria-pressed`、`aria-selected`、`aria-expanded`、`aria-current`。
-  - 页面装配状态：`data-state`、`data-detail-view`、`data-node-type`。
-  - `hidden` 控制不参与布局/可访问性树的内容；不要用 inline `display` 模拟。
-- `.active`、`.selected` 等旧类只作为兼容选择器；新逻辑以 ARIA/data 属性为状态源。
+- Prefer semantic elements: `main` for the page body, correctly leveled headings for titles, `button` for actions, `label` for fields, `table` for key-value data, and `ol` for steps.
+- Add ARIA only when native semantics are insufficient; do not simulate buttons, tabs, or menu items with `div`.
+- Shared primitives use the `ui-*` prefix and `block__element--modifier`, e.g. `ui-dialog__footer`, `ui-button--danger`.
+- Feature components keep stable block names: `packet-*`, `detail-*`, `filter-*`, `ws-*`. Do not introduce class names that only describe color or position.
+- Use semantic attributes for stable state:
+  - Control toggle state: `aria-pressed`, `aria-selected`, `aria-expanded`, `aria-current`.
+  - Page assembly state: `data-state`, `data-detail-view`, `data-node-type`.
+  - `hidden` controls content that does not participate in layout/accessibility tree; do not simulate it with inline `display`.
+- Legacy classes such as `.active` and `.selected` remain only as compatibility selectors; new logic uses ARIA/data attributes as the state source.
 
-## 3. 样式体系
+## 3. Styling system
 
-样式从 `src/renderer/styles/index.css` 单入口加载，按以下职责拆分：
+Styles load from the single entry `src/renderer/styles/index.css` and are split by responsibility:
 
-- `tokens.css`：颜色、字号、间距、圆角、阴影、z-index、动效。
-- `base.css`：reset、基础元素和通用可访问性样式。
-- `primitives.css`：button、input、badge、dialog、notice 等共享 primitive。
-- `shell.css`：应用壳、工具栏、过滤器、主区域和响应式切换。
-- `packet-list.css`、`packet-detail.css`、`overlays.css`：功能组件样式。
+- `tokens.css`: colors, font sizes, spacing, radii, shadows, z-index, motion.
+- `base.css`: reset, base elements, and shared accessibility styles.
+- `primitives.css`: shared primitives such as button, input, badge, dialog, and notice.
+- `shell.css`: app shell, toolbar, filters, main area, and responsive switching.
+- `packet-list.css`, `packet-detail.css`, `overlays.css`: feature component styles.
 
-约束：
+Constraints:
 
-- 颜色只能在 `tokens.css` 定义；组件使用 `var(--ui-*)`，不得新增裸 hex/rgb/hsl 等值。
-- 间距、字号、圆角和层级优先使用 Token。只有与数据直接相关的连续值可以动态计算。
-- TypeScript 禁止 `.style.width`、`.style.display`、`style` attribute 等直接写入。
-- 动态几何值通过局部 CSS custom property 传递，例如 `--packet-row-top`、
-  `--waterfall-width`、`--timing-width`；custom property 必须以 `--` 开头。
-- 禁止常规 `!important`。唯一白名单是 `prefers-reduced-motion` 中覆盖第三方/既有动效的全局降级。
-- 图标从 `src/renderer/ui/icons.ts` 获取，不复制散落的 SVG 字符串。
+- Colors may only be defined in `tokens.css`; components use `var(--ui-*)` and must not add raw hex/rgb/hsl values.
+- Prefer tokens for spacing, font sizes, radii, and layering. Only continuous values directly tied to data may be computed dynamically.
+- TypeScript must not write `.style.width`, `.style.display`, the `style` attribute, or similar directly.
+- Pass dynamic geometry through local CSS custom properties, e.g. `--packet-row-top`, `--waterfall-width`, `--timing-width`; custom properties must start with `--`.
+- Regular `!important` is forbidden. The only allowlist is the global fallback in `prefers-reduced-motion` that overrides third-party/existing motion.
+- Get icons from `src/renderer/ui/icons.ts`; do not copy scattered SVG strings.
 
-## 4. 交互与键盘契约
+## 4. Interaction and keyboard contracts
 
 ### Dialog
 
-- 使用 `createDialogShell()`、`confirmDialog()`、`promptDialog()`；禁止浏览器原生
-  `alert()`、`confirm()`、`prompt()`。
-- 使用原生 `<dialog>`，提供可访问名称。打开后聚焦首个可操作项，关闭后恢复触发元素焦点。
-- `Escape` 关闭；非阻断流程默认允许点击 backdrop 关闭。高风险流程按调用方需求禁用 backdrop。
+- Use `createDialogShell()`, `confirmDialog()`, and `promptDialog()`; native browser `alert()`, `confirm()`, and `prompt()` are forbidden.
+- Use a native `<dialog>` with an accessible name. Focus the first actionable item on open and restore focus to the trigger on close.
+- `Escape` closes; non-blocking flows allow closing by clicking the backdrop by default. High-risk flows disable the backdrop as required by the caller.
 
 ### Tabs
 
-- 容器使用 `role="tablist"`，按钮使用 `role="tab"`，内容使用 `role="tabpanel"`。
-- `aria-controls` / `aria-labelledby` 必须互相对应，只允许当前 tab 的 `tabIndex=0`。
-- 支持 `ArrowLeft`、`ArrowRight`、`Home`、`End`，切换后同步选择状态和焦点。
+- The container uses `role="tablist"`, buttons use `role="tab"`, and content uses `role="tabpanel"`.
+- `aria-controls` / `aria-labelledby` must correspond to each other, and only the current tab may have `tabIndex=0`.
+- Support `ArrowLeft`, `ArrowRight`, `Home`, and `End`, syncing selection state and focus after switching.
 
 ### Packet grid
 
-- 列表使用 `grid` / `row` / `columnheader` / `gridcell`，排序列同步 `aria-sort`。
-- 行选择和分组展开分别使用 `aria-selected`、`aria-expanded`；焦点与选择状态相互独立。
-- 数据行使用 roving tabindex，任意时刻最多一个可见行 `tabIndex=0`；`ArrowUp` / `ArrowDown`、
-  `Home` / `End` 只移动焦点，`Enter` / `Space` 才激活当前行。
-- `aria-rowcount` 包含表头行；表头 `aria-rowindex=1`，数据行从 2 开始连续编号。
-- 虚拟化回收的行必须 `hidden`，滚动窗口变化后同步 tab stop、`aria-rowcount` 和
-  `aria-rowindex`。
+- The list uses `grid` / `row` / `columnheader` / `gridcell`, and sorted columns sync `aria-sort`.
+- Row selection and group expansion use `aria-selected` and `aria-expanded` respectively; focus and selection state are independent.
+- Data rows use roving tabindex with at most one visible row at `tabIndex=0` at any time; `ArrowUp` / `ArrowDown`, `Home` / `End` only move focus, and `Enter` / `Space` activate the current row.
+- `aria-rowcount` includes the header row; the header has `aria-rowindex=1`, and data rows are numbered consecutively from 2.
+- Rows recycled by virtualization must be `hidden`, and tab stops, `aria-rowcount`, and `aria-rowindex` must be synced after the scroll window changes.
 
 ### Tree
 
-- JSON 预览使用 `tree` / `treeitem` / `group`，维护 `aria-level` 和 `aria-expanded`。
-- 使用 roving tabindex；支持 `ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight`、`Home`、`End`。
-- 折叠节点的子项必须 `hidden`，不能继续进入键盘序列。
+- JSON preview uses `tree` / `treeitem` / `group`, maintaining `aria-level` and `aria-expanded`.
+- Use roving tabindex; support `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `Home`, and `End`.
+- Children of collapsed nodes must be `hidden` and must not remain in the keyboard sequence.
 
 ### Menu
 
-- 上下文菜单使用 `role="menu"` 和真实 `button[role="menuitem"]`。
-- 打开时聚焦首项；支持 `ArrowUp`、`ArrowDown`、`Home`、`End`、`Escape`；关闭后恢复焦点。
-- 分隔符使用 `role="separator"`，不进入焦点序列。
+- Context menus use `role="menu"` and real `button[role="menuitem"]` elements.
+- Focus the first item on open; support `ArrowUp`, `ArrowDown`, `Home`, `End`, and `Escape`; restore focus on close.
+- Separators use `role="separator"` and do not enter the focus sequence.
 
-## 5. 布局与响应式
+## 5. Layout and responsiveness
 
-- Electron 窗口和 `#app` 的最小尺寸统一为 `900 × 640`。
-- `900–1099px`：选择请求后详情替换列表，详情头显示“返回列表”按钮。
-- `>=1100px`：请求列表与详情左右分屏；未选择请求时列表占满主区域。
-- 主区域及其直接子项必须设置正确的 `min-width: 0` / `min-height: 0`，滚动由功能容器负责，
-  不允许页面 body 出现双滚动条。
-- 工具栏和过滤器在最小宽度下必须保持主要操作可用；次级横向选项可在自身容器滚动。
-- 数据表横向滚动时表头和数据列必须同步；PacketList 容器宽度 `<974px` 时隐藏逐请求
-  Waterfall 列，但顶部总览和时间选区必须保留，名称、状态、方法、类型、大小和耗时保持可见。
-- Waterfall 时间轨道支持 `Enter` / `Space` 创建全范围选区并聚焦起点手柄；首尾手柄使用
-  `role="slider"`，支持 `ArrowLeft` / `ArrowRight` 微调、`Shift` + 方向键大步调整、`Escape`
-  清除。鼠标同时支持创建、调整、平移和双击重置。
-- 所有新增状态都应考虑 loading、empty、error、disabled、focus-visible 和 reduced-motion。
+- The minimum size for the Electron window and `#app` is `900 × 640`.
+- `900–1099px`: after selecting a request, details replace the list, and the detail header shows a "Back to request list" button.
+- `>=1100px`: request list and details are split left/right; with no request selected, the list fills the main area.
+- The main area and its direct children must set the correct `min-width: 0` / `min-height: 0`; scrolling is owned by feature containers, and the page body must not develop double scrollbars.
+- Toolbars and filters must keep primary actions usable at the minimum width; secondary horizontal options may scroll within their own container.
+- When the data table scrolls horizontally, headers and data columns must stay in sync; when the PacketList container is `<974px` wide, the per-request Waterfall column is hidden, but the top overview and time selection must remain, and name, status, method, type, size, and duration stay visible.
+- The Waterfall time track supports `Enter` / `Space` to create a full-range selection and focus the start handle; start/end handles use `role="slider"` and support `ArrowLeft` / `ArrowRight` for fine adjustment, `Shift` + arrow keys for larger steps, and `Escape` to clear. The mouse also supports creating, adjusting, panning, and double-click reset.
+- Every new state should account for loading, empty, error, disabled, focus-visible, and reduced-motion.
 
-## 6. 测试与门禁
+## 6. Testing and gates
 
-- DOM/键盘行为使用 Vitest + jsdom 测试，至少覆盖角色、ARIA 状态、焦点移动、关闭后焦点恢复。
-- 核心组件使用 `axe-core`；jsdom 不提供可靠的绘制信息，因此自动测试禁用
-  `color-contrast`，颜色对比仍需人工检查。
-- `npm run lint:ui` 检查原生 dialog、HTML 字符串注入、直接 style 写入、裸颜色和非白名单
-  `!important`；它已包含在 `npm run lint` 中。
-- 不使用截图测试作为门禁。涉及布局或视觉的改动需在真实 Electron 窗口检查最小尺寸、
-  `1099/1100px` 断点、长 URL/Header/Body、键盘焦点和各平台字体渲染。
+- DOM/keyboard behavior is tested with Vitest + jsdom, covering at least roles, ARIA state, focus movement, and focus restoration after close.
+- Core components use `axe-core`; jsdom does not provide reliable paint information, so automated tests disable `color-contrast`, and color contrast still requires manual review.
+- `npm run lint:ui` checks for native dialogs, HTML string injection, direct style writes, raw colors, and non-allowlisted `!important`; it is already included in `npm run lint`.
+- Screenshot tests are not used as a gate. Changes involving layout or visuals must be checked in a real Electron window for minimum size, the `1099/1100px` breakpoint, long URLs/headers/bodies, keyboard focus, and font rendering on each platform.
 
-## 7. 提交检查清单
+## 7. Pre-submit checklist
 
-- [ ] 不可信内容全部通过安全 DOM API 渲染；未新增 `innerHTML` 路径。
-- [ ] 使用现有 primitive、Icon Registry、Token 和状态属性。
-- [ ] 鼠标、键盘、焦点恢复、loading/empty/error 状态完整。
-- [ ] `900 × 640`、`1099px`、`1100px` 布局已检查。
-- [ ] 已补充相关 Vitest 和 axe 测试。
-- [ ] 已执行 `npm test`、`npm run typecheck`、`npm run lint`、`npm run build`。
+- [ ] All untrusted content is rendered through safe DOM APIs; no new `innerHTML` path was added.
+- [ ] Existing primitives, the Icon Registry, tokens, and state attributes are used.
+- [ ] Mouse, keyboard, focus restoration, and loading/empty/error states are complete.
+- [ ] Layouts at `900 × 640`, `1099px`, and `1100px` have been checked.
+- [ ] Relevant Vitest and axe tests have been added.
+- [ ] `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build` have been run.

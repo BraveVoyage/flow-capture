@@ -199,7 +199,7 @@ describe('renderJsonTree', () => {
         '0': 'numeric',
         'a.b': true,
         'with "quote"': false,
-        你好: 'world'
+        café: 'world'
       },
       10
     )
@@ -211,7 +211,7 @@ describe('renderJsonTree', () => {
       [rowForKey(tree, '0'), '[0]'],
       [rowForKey(tree, 'a.b'), '["a.b"]'],
       [rowForKey(tree, 'with "quote"'), '["with \\"quote\\""]'],
-      [rowForKey(tree, '你好'), '你好']
+      [rowForKey(tree, 'café'), 'café']
     ] as const) {
       openMenu(row)
       clickMenuItem('Copy property path')

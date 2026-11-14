@@ -17,7 +17,9 @@ async function filesUnder(directory, extension) {
     entries = await readdir(directory, { withFileTypes: true })
   } catch (error) {
     if (error && error.code === 'ENOENT') {
-      throw new Error(`目录不存在：${path.relative(root, directory)}（期望在 ${rendererRoot} 下）`)
+      throw new Error(
+        `Directory not found: ${path.relative(root, directory)} (expected under ${rendererRoot})`
+      )
     }
     throw error
   }
@@ -52,7 +54,7 @@ async function checkTypeScript(file) {
     fail(
       file,
       lineNumberAt(source, match.index),
-      `禁止原生 ${match[1]}()；请使用共享 dialog primitive`
+      `Native ${match[1]}() is forbidden; use the shared dialog primitive`
     )
   }
 
@@ -61,13 +63,19 @@ async function checkTypeScript(file) {
     const line = source.split('\n')[lineNumber - 1].trim()
     const allowed =
       rel === 'src/renderer/components/packet-detail.ts' && line === 'code.innerHTML = next.html'
-    if (!allowed) fail(file, lineNumber, 'innerHTML 写入仅允许 Prism.highlight() 的受控输出')
+    if (!allowed) {
+      fail(
+        file,
+        lineNumber,
+        'innerHTML writes are only allowed for controlled Prism.highlight() output'
+      )
+    }
   }
 
   for (const match of source.matchAll(
     /\.(?:outerHTML)\s*=|\.insertAdjacentHTML\s*\(|document\.write\s*\(/g
   )) {
-    fail(file, lineNumberAt(source, match.index), '禁止其他 HTML 字符串注入 API')
+    fail(file, lineNumberAt(source, match.index), 'Other HTML string injection APIs are forbidden')
   }
 
   for (const match of source.matchAll(/\.style\.([A-Za-z_$][\w$]*)/g)) {
@@ -77,14 +85,18 @@ async function checkTypeScript(file) {
       fail(
         file,
         lineNumber,
-        `禁止直接写 element.style.${property}；动态布局请使用 CSS custom property`
+        `Direct element.style.${property} writes are forbidden; use a CSS custom property for dynamic layout`
       )
       continue
     }
     if (property === 'setProperty') {
       const line = source.split('\n')[lineNumber - 1]
       if (!/\.style\.setProperty\(\s*['"]--/.test(line)) {
-        fail(file, lineNumber, 'style.setProperty() 仅允许设置以 -- 开头的 CSS custom property')
+        fail(
+          file,
+          lineNumber,
+          'style.setProperty() may only set CSS custom properties starting with --'
+        )
       }
     }
   }
@@ -93,7 +105,7 @@ async function checkTypeScript(file) {
     fail(
       file,
       lineNumberAt(source, match.index),
-      '禁止写入 style attribute；动态布局请使用 CSS custom property'
+      'Writing the style attribute is forbidden; use a CSS custom property for dynamic layout'
     )
   }
 }
@@ -106,7 +118,11 @@ async function checkCss(file) {
 
   if (!isTokenFile) {
     for (const match of source.matchAll(rawColor)) {
-      fail(file, lineNumberAt(source, match.index), '裸颜色仅允许定义在 styles/tokens.css')
+      fail(
+        file,
+        lineNumberAt(source, match.index),
+        'Raw colors may only be defined in styles/tokens.css'
+      )
     }
   }
 
@@ -119,7 +135,7 @@ async function checkCss(file) {
         line
       )
     if (!reducedMotionOverride) {
-      fail(file, lineNumber, '!important 仅允许用于 reduced-motion 全局降级')
+      fail(file, lineNumber, '!important is only allowed for the global reduced-motion fallback')
     }
   }
 }
@@ -131,9 +147,9 @@ const cssFiles = await filesUnder(stylesRoot, '.css')
 await Promise.all([...sourceFiles.map(checkTypeScript), ...cssFiles.map(checkCss)])
 
 if (failures.length > 0) {
-  console.error('Renderer UI 规范检查失败：')
+  console.error('Renderer UI checks failed:')
   failures.sort().forEach((failure) => console.error(`- ${failure}`))
   process.exitCode = 1
 } else {
-  console.log(`Renderer UI 规范检查通过（${sourceFiles.length} TS，${cssFiles.length} CSS）`)
+  console.log(`Renderer UI checks passed (${sourceFiles.length} TS, ${cssFiles.length} CSS)`)
 }

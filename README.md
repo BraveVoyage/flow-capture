@@ -1,38 +1,38 @@
 # Flow Capture
 
-Flow Capture 是一款使用 Electron、TypeScript 与 Rust 构建的跨平台 HTTP/HTTPS/WebSocket 抓包分析工具。它提供接近浏览器 Network 面板的实时请求列表、瀑布图与详情视图，也支持通过局域网抓取 iPhone、iPad、Android 等设备的流量，并按设备、App 与域名组织请求。
+Flow Capture is a cross-platform HTTP/HTTPS/WebSocket capture and analysis tool built with Electron, TypeScript, and Rust. It provides a real-time request list, waterfall, and detail views similar to the browser Network panel, and can also capture traffic from iPhone, iPad, Android, and other devices over the LAN, organizing requests by device, app, and domain.
 
-支持 macOS、Windows 与 Linux。当前界面为英文浅色主题。
+Supported on macOS, Windows, and Linux. The current UI is English-only with a light theme.
 
 > [!WARNING]
-> `LAN Access` 会把**无认证**的代理和 HTTPS/WSS 中间人能力暴露到 `0.0.0.0`。只应在可信局域网中短时开启，使用结束后立即关闭。
+> `LAN Access` exposes an **unauthenticated** proxy and HTTPS/WSS man-in-the-middle capability on `0.0.0.0`. Enable it only briefly on a trusted LAN, and turn it off immediately when you are done.
 
-## 当前能力
+## Current capabilities
 
-- HTTP/HTTPS 与明文/加密 WebSocket（`ws://`、`wss://`）代理和实时分析。
-- 本机系统代理自动配置、原配置保存与停止后的尽力恢复。
-- 本机与 LAN 客户端独立的 HTTPS/WSS 解密开关。
-- CA 自动生成、桌面端安装向导，以及面向移动设备的二维码安装页。
-- Flat / Group 请求视图，支持 URL、Method、资源类型和时间范围过滤。
-- 按 Domain、Device、Device ▸ App ▸ Domain 分组，以及设备重命名和合并。
-- 共享绝对时间轴的 Waterfall，展示 DNS、Connect、TLS、TTFB、Download 阶段。
-- Headers、Payload、Preview、Response、Cookies、Timing 与 WebSocket Messages 详情。
-- JSON 树、文本、图片、音频、视频、二进制与 WebSocket frame 预览。
-- 请求右键复制 URL、复制为 cURL、聚焦域名和移除单条记录。
-- 可选的 JSONL 抓包日志持久化与自动清理。
-- Rust 原生代理、有限容量抓包缓冲、虚拟列表和按需加载 Body/历史 WebSocket frame。
-- 捕获不完整时显示健康状态提示，包括缓冲淘汰、事件队列或日志背压等情况。
+- HTTP/HTTPS and plaintext/encrypted WebSocket (`ws://`, `wss://`) proxying with real-time analysis.
+- Automatic local system proxy configuration, saving the original settings, and best-effort restoration on stop.
+- Independent HTTPS/WSS decryption toggles for local and LAN clients.
+- Automatic CA generation, a desktop installation wizard, and a QR-code setup page for mobile devices.
+- Flat / Group request views with URL, method, resource type, and time-range filtering.
+- Grouping by Domain, Device, and Device ▸ App ▸ Domain, plus device renaming and merging.
+- A shared absolute timeline waterfall showing DNS, Connect, TLS, TTFB, and Download phases.
+- Headers, Payload, Preview, Response, Cookies, Timing, and WebSocket Messages details.
+- JSON tree, text, image, audio, video, binary, and WebSocket frame previews.
+- Request context menu actions: copy URL, copy as cURL, focus on domain, and remove a single record.
+- Optional JSONL capture-log persistence with automatic cleanup.
+- A Rust native proxy, bounded capture buffers, virtualized lists, and on-demand loading of bodies and historical WebSocket frames.
+- Capture-health notices when data is incomplete, including buffer eviction, event-queue, and log-backpressure cases.
 
-## 快速开始
+## Quick start
 
-### 环境要求
+### Requirements
 
-- Node.js `20.19+`，或 `22.12+`
+- Node.js `20.19+` or `22.12+`
 - npm
-- Rust stable 与 Cargo
-- 当前平台可用的 C/C++ 编译器、链接器及 napi-rs 原生模块构建环境
+- Rust stable and Cargo
+- A C/C++ compiler, linker, and napi-rs native-module build environment available for the current platform
 
-### 从源码运行
+### Run from source
 
 ```bash
 git clone https://github.com/BraveVoyage/flow-capture.git
@@ -43,174 +43,174 @@ npm run build:native
 npm run dev
 ```
 
-`npm run build:native` 会构建 Rust N-API 模块并把当前平台产物复制到 `native/npm/`。原生模块与操作系统、CPU 架构相关，通常需要在目标 OS/arch 上构建。
+`npm run build:native` builds the Rust N-API module and copies the current platform's artifact to `native/npm/`. Native modules are OS- and CPU-architecture-specific, so they usually need to be built on the target OS/arch.
 
-代理功能默认开启，无需设置 `FEATURE_PROXY=true`。开发模式启动后，在应用顶部选择端口并点击 `Start`。
+Proxying is enabled by default; you do not need to set `FEATURE_PROXY=true`. After starting in development mode, choose a port at the top of the app and click `Start`.
 
-## 捕获模型与核心开关
+## Capture model and core switches
 
-启动代理只会打开监听器；还需要让客户端流量经过该监听器。可选择以下任一方式：
+Starting the proxy only opens a listener; you also need to route client traffic through it. Choose any of the following:
 
-1. 开启 `This Computer`，由 Flow Capture 配置本机系统代理。
-2. 在浏览器、命令行工具或目标 App 中手动设置代理为 `127.0.0.1:<port>`。
-3. 开启 `LAN Access`，让局域网设备连接界面显示的 `<LAN IP>:<port>`。
+1. Turn on `This Computer` and let Flow Capture configure the local system proxy.
+2. Manually set the proxy to `127.0.0.1:<port>` in a browser, CLI tool, or target app.
+3. Turn on `LAN Access` and connect LAN devices to the `<LAN IP>:<port>` shown in the UI.
 
-默认设置如下：
+The defaults are:
 
-| 设置                  | 默认值 | 作用                                           |
-| --------------------- | ------ | ---------------------------------------------- |
-| Proxy Port            | `8888` | 代理监听端口，可设置为 `1..65535`              |
-| `This Computer`       | 关闭   | 运行期间自动配置本机系统 HTTP/HTTPS 代理       |
-| `Local HTTPS/WSS`     | 关闭   | 仅解密从本机 loopback 连接进入的 HTTPS/WSS     |
-| `LAN Access`          | 关闭   | 绑定 `0.0.0.0`，允许其他设备访问代理           |
-| `LAN HTTPS/WSS`       | 关闭   | 仅解密从非 loopback/LAN 客户端进入的 HTTPS/WSS |
-| Save captures to disk | 关闭   | 将抓包事件写入本地 JSONL 日志                  |
-| Log retention         | 7 天   | 日志保留时间，可设置为 `1..365` 天             |
+| Setting               | Default | Effect                                                     |
+| --------------------- | ------- | ---------------------------------------------------------- |
+| Proxy Port            | `8888`  | Proxy listen port; accepts `1..65535`                      |
+| `This Computer`       | Off     | Automatically configures the local system HTTP/HTTPS proxy |
+| `Local HTTPS/WSS`     | Off     | Decrypts only HTTPS/WSS from local loopback connections    |
+| `LAN Access`          | Off     | Binds `0.0.0.0` so other devices can reach the proxy       |
+| `LAN HTTPS/WSS`       | Off     | Decrypts only HTTPS/WSS from non-loopback/LAN clients      |
+| Save captures to disk | Off     | Writes capture events to a local JSONL log                 |
+| Log retention         | 7 days  | Log retention period; accepts `1..365` days                |
 
-### 开关行为
+### Switch behavior
 
-- `Start` / `Stop`：启动或停止代理。成功启动后端口会被保存。
-- `This Computer`：代理运行时也可实时开关，不需要重启监听器。
-- `LAN Access`：代理运行时切换会重启监听器，以变更绑定地址。
-- `Local HTTPS/WSS` 与 `LAN HTTPS/WSS`：可独立控制本机和 LAN 客户端的 TLS 解密范围。
-- 关闭某个 HTTPS/WSS scope 时，该 scope 中现有的 MITM/WSS 会话会被终止，已捕获的历史记录仍会保留。
-- 点击 `Clear All Requests` 会先确认，再清空当前抓包数据。
-- 顶部 `Capture incomplete` 表示至少有部分数据因容量、队列或背压限制未被保留；代理转发不一定因此中断。
+- `Start` / `Stop`: starts or stops the proxy. A successful start persists the port.
+- `This Computer`: can be toggled while the proxy is running; no listener restart is needed.
+- `LAN Access`: toggling while running restarts the listener to change the bind address.
+- `Local HTTPS/WSS` and `LAN HTTPS/WSS`: independently control TLS decryption scope for local and LAN clients.
+- Disabling an HTTPS/WSS scope terminates existing MITM/WSS sessions in that scope; previously captured history is retained.
+- `Clear All Requests` asks for confirmation before clearing the current capture data.
+- The top-level `Capture incomplete` notice means at least some data was not retained due to capacity, queue, or backpressure limits; proxying is not necessarily interrupted.
 
-HTTP 和 `ws://` 不需要安装 CA。HTTPS 和 `wss://` 必须先让客户端信任 Flow Capture CA，并开启来源对应的 HTTPS/WSS 开关。
+HTTP and `ws://` do not require a CA. For HTTPS and `wss://`, the client must trust the Flow Capture CA first, and the HTTPS/WSS switch matching its source must be enabled.
 
-## 抓取本机流量
+## Capturing local traffic
 
-### 使用系统代理
+### Using the system proxy
 
-1. 开启 `This Computer`。
-2. 设置代理端口并点击 `Start`。
-3. HTTP 和 `ws://` 流量应开始出现在请求列表中。
-4. 如需 HTTPS/WSS，打开 `Certificate Setup…`，在 `This Computer` 中准备并安装 CA。
-5. 安装并信任 CA 后，开启 `Local HTTPS/WSS`。
+1. Turn on `This Computer`.
+2. Set the proxy port and click `Start`.
+3. HTTP and `ws://` traffic should start appearing in the request list.
+4. For HTTPS/WSS, open `Certificate Setup…` and prepare and install the CA under `This Computer`.
+5. After the CA is installed and trusted, turn on `Local HTTPS/WSS`.
 
-Flow Capture 会保存原系统代理配置，并在停止捕获或正常退出时尽力恢复。应用还会保存恢复状态，用于下一次启动时处理异常退出后的残留代理配置。
+Flow Capture saves the original system proxy configuration and makes a best-effort attempt to restore it when capture stops or the app exits normally. It also persists recovery state so a stale proxy configuration left by an abnormal exit can be handled on the next launch.
 
-不同平台的系统代理实现：
+System proxy implementations by platform:
 
-| 平台    | 实现与注意事项                                                               |
-| ------- | ---------------------------------------------------------------------------- |
-| macOS   | 使用 `networksetup` 配置已启用的网络服务，并保存/恢复原 HTTP、HTTPS 代理状态 |
-| Windows | 配置当前用户的 Internet Settings 注册表项                                    |
-| Linux   | 支持 GNOME `gsettings`；其他桌面环境可能需要手动设置代理                     |
+| Platform | Implementation and notes                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| macOS    | Uses `networksetup` to configure enabled network services and saves/restores the original HTTP/HTTPS state |
+| Windows  | Configures the current user's Internet Settings registry entries                                           |
+| Linux    | Supports GNOME `gsettings`; other desktop environments may require manual proxy configuration              |
 
-### 手动配置单个客户端
+### Manually configuring a single client
 
-如果不希望修改系统代理，可保持 `This Computer` 关闭，在目标客户端中手动配置：
+If you do not want to change the system proxy, leave `This Computer` off and configure the target client manually:
 
 ```text
 HTTP proxy:  127.0.0.1:<port>
 HTTPS proxy: 127.0.0.1:<port>
 ```
 
-该模式适合只抓取指定浏览器、CLI 或 App。客户端仍需信任 CA，且 HTTPS/WSS 仍由 `Local HTTPS/WSS` 控制。
+This mode is suitable for capturing only a specific browser, CLI, or app. The client still needs to trust the CA, and HTTPS/WSS is still controlled by `Local HTTPS/WSS`.
 
-## 抓取 iPhone、iPad 或 Android 流量
+## Capturing iPhone, iPad, or Android traffic
 
-1. 确保移动设备与运行 Flow Capture 的电脑位于同一个可信局域网。
-2. 开启 `LAN Access` 并确认安全提示。
-3. 点击 `Start`；如果代理已在运行，切换 `LAN Access` 会自动重启监听器。
-4. 打开 `Certificate Setup…`，切换到 `LAN Devices`。
-5. 在设备的 Wi-Fi 设置中，将 HTTP 代理设为向导显示的 `<LAN IP>:<port>`。
-6. 用设备扫描二维码或打开向导给出的临时 Setup URL。
-7. 对照桌面端显示的 SHA-256 fingerprint，安装合适的公共 CA 文件：
-   - iOS/iPadOS：使用 `.mobileconfig`；
-   - Android：使用 `.crt`；
-   - 其他客户端也可下载 `.pem`。
-8. 完成系统信任设置后，开启 `LAN HTTPS/WSS`。
-9. 生成目标流量；使用完毕后关闭 `LAN HTTPS/WSS` 和 `LAN Access`。
+1. Make sure the mobile device and the computer running Flow Capture are on the same trusted LAN.
+2. Turn on `LAN Access` and confirm the security notice.
+3. Click `Start`; if the proxy is already running, toggling `LAN Access` restarts the listener automatically.
+4. Open `Certificate Setup…` and switch to `LAN Devices`.
+5. In the device's Wi-Fi settings, set the HTTP proxy to the `<LAN IP>:<port>` shown by the wizard.
+6. Scan the QR code with the device, or open the temporary Setup URL provided by the wizard.
+7. Compare the SHA-256 fingerprint shown on the desktop and install the appropriate public CA file:
+   - iOS/iPadOS: use `.mobileconfig`;
+   - Android: use `.crt`;
+   - Other clients can also download `.pem`.
+8. After completing the system trust settings, turn on `LAN HTTPS/WSS`.
+9. Generate the target traffic; when finished, turn off `LAN HTTPS/WSS` and `LAN Access`.
 
-LAN Setup Page 使用随机 token 和临时端口，只提供公共证书，不会分发 CA 私钥。主机防火墙必须同时允许代理端口和该临时 Setup Page 端口。
+The LAN Setup Page uses a random token and an ephemeral port, serves only the public certificate, and never distributes the CA private key. The host firewall must allow both the proxy port and the ephemeral Setup Page port.
 
-### 移动系统注意事项
+### Mobile platform notes
 
-- **iOS/iPadOS**：安装 profile 后，还需进入系统的 Certificate Trust Settings，为 Flow Capture CA 开启 full trust。
-- **Android**：将证书安装为 CA；目标 App 必须允许用户安装的 CA。许多 App 默认不接受用户 CA。
-- 使用证书固定（certificate pinning）的 App 无法直接解密。
-- 忽略 Wi-Fi/系统 HTTP proxy 的 App 不会经过 Flow Capture。
-- QUIC/HTTP3 不走传统 HTTP proxy 路径；必要时在客户端关闭 QUIC/HTTP3，使其回退到 TCP/TLS。
+- **iOS/iPadOS**: after installing the profile, also go to the system Certificate Trust Settings and enable full trust for the Flow Capture CA.
+- **Android**: install the certificate as a CA; the target app must allow user-installed CAs. Many apps do not trust user CAs by default.
+- Apps that use certificate pinning cannot be decrypted directly.
+- Apps that ignore the Wi-Fi/system HTTP proxy will not pass through Flow Capture.
+- QUIC/HTTP3 does not use the traditional HTTP proxy path; if necessary, disable QUIC/HTTP3 on the client so it falls back to TCP/TLS.
 
-## CA 证书
+## CA certificate
 
-Flow Capture 首次准备 HTTPS/WSS 解密时会在以下目录生成 CA：
+Flow Capture generates a CA in the following directory the first time HTTPS/WSS decryption is prepared:
 
 ```text
 ~/.flow-capture/
 ```
 
-公共证书通常位于：
+The public certificate is typically located at:
 
 ```text
 ~/.flow-capture/ca.pem
 ```
 
-CA 私钥只保存在本机；Unix 系统上会使用受限文件权限。不要复制、共享或提交该目录中的私钥。
+The CA private key is stored only on the local machine and uses restricted file permissions on Unix. Do not copy, share, or commit the private key from this directory.
 
-`Certificate Setup…` 提供：
+`Certificate Setup…` provides:
 
 - `This Computer`
-  - 准备 CA；
-  - 自动安装；
-  - `Show Certificate File`；
-  - `Test HTTPS Connection`。
+  - Prepare the CA;
+  - Automatic installation;
+  - `Show Certificate File`;
+  - `Test HTTPS Connection`.
 - `LAN Devices`
-  - 显示 Wi-Fi 代理地址；
-  - 启动临时证书安装页；
-  - 生成 QR code；
-  - 显示 SHA-256 fingerprint；
-  - 提供 `.pem`、`.crt`、`.mobileconfig`。
+  - Show the Wi-Fi proxy address;
+  - Start the ephemeral certificate installation page;
+  - Generate a QR code;
+  - Show the SHA-256 fingerprint;
+  - Provide `.pem`, `.crt`, and `.mobileconfig`.
 
-桌面端自动安装行为：
+Desktop automatic installation behavior:
 
-| 平台    | 行为                                                                   |
-| ------- | ---------------------------------------------------------------------- |
-| macOS   | 安装到当前用户 login keychain 并设为受信任根证书                       |
-| Windows | 安装到当前用户的 Trusted Root Certification Authorities                |
-| Linux   | 不静默提权；向导提供手动复制证书并运行 `update-ca-certificates` 的步骤 |
+| Platform | Behavior                                                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| macOS    | Installs into the current user's login keychain and marks it as a trusted root certificate                             |
+| Windows  | Installs into the current user's Trusted Root Certification Authorities                                                |
+| Linux    | Does not silently elevate; the wizard provides steps to copy the certificate manually and run `update-ca-certificates` |
 
-Linux 常见手动安装命令：
+Common manual installation commands on Linux:
 
 ```bash
 sudo cp ~/.flow-capture/ca.pem /usr/local/share/ca-certificates/flow-capture-ca.crt
 sudo update-ca-certificates
 ```
 
-Flow Capture 对上游网站的 TLS 连接仍执行证书验证；启用 MITM 不会关闭上游证书校验。
+Flow Capture still verifies certificates for TLS connections to upstream sites; enabling MITM does not disable upstream certificate validation.
 
-## 流量列表、过滤与分组
+## Request list, filtering, and grouping
 
-### URL 与类型过滤
+### URL and type filtering
 
-URL 输入框支持以空格分隔的多个 token：
+The URL input accepts multiple space-separated tokens:
 
 ```text
 api users
 ```
 
-表示 URL 必须同时包含 `api` 和 `users`。
+means the URL must contain both `api` and `users`.
 
 ```text
 api -localhost
 ```
 
-表示 URL 必须包含 `api`，且不能包含 `localhost`。匹配为大小写不敏感的子串匹配。
+means the URL must contain `api` and must not contain `localhost`. Matching is case-insensitive substring matching.
 
-可组合以下过滤条件：
+You can combine the following filters:
 
-- HTTP Method：GET、POST、PUT、DELETE、PATCH、HEAD、OPTIONS。
-- Resource type：All、Fetch/XHR、Doc、CSS、JS、Font、Img、Media、Manifest、Socket、Wasm、Other。
-- Waterfall 时间范围：拖拽选择时间段，只保留与该时间段相交的请求；可用 `Reset range` 清除。
+- HTTP Method: GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS.
+- Resource type: All, Fetch/XHR, Doc, CSS, JS, Font, Img, Media, Manifest, Socket, Wasm, Other.
+- Waterfall time range: drag to select a time span and keep only requests that intersect it; use `Reset range` to clear it.
 
-资源类型优先根据响应 `Content-Type` 判断，无法判断时再使用 URL 扩展名。
+Resource type is determined first from the response `Content-Type`, falling back to the URL extension when that is inconclusive.
 
-### Flat 视图
+### Flat view
 
-Flat 列表包含：
+The Flat list contains:
 
 - Name
 - Status
@@ -220,28 +220,28 @@ Flat 列表包含：
 - Size
 - Time
 
-可点击列头排序。列表使用虚拟化渲染；底部汇总会显示当前请求数、过滤前总数、传输大小和时间跨度。
+Click a column header to sort. The list is virtualized; the footer summary shows the current request count, the pre-filter total, transferred size, and time span.
 
-### Group 视图
+### Group view
 
-支持以下分组方式：
+Supported grouping modes:
 
 - Domain
 - Device
 - Device ▸ App ▸ Domain
 
-Device/App 分类基于客户端 IP、User-Agent 与 Host 等信息做 best-effort 推断，不应视为可信身份识别结果。
+Device/app classification is a best-effort inference from the client IP, User-Agent, Host, and similar information; it should not be treated as a trusted identity.
 
-在设备分组上打开右键菜单，可以：
+Open the context menu on a device group to:
 
 - `Rename device`
 - `Merge into another device`
 
-这些用户覆盖保存在本机 Renderer 的 `localStorage` 中。
+These user overrides are stored in the local Renderer's `localStorage`.
 
 ### Waterfall
 
-所有请求共享同一条绝对时间轴，可直观看到请求之间的先后和并发关系。单条请求会按可用数据展示：
+All requests share one absolute timeline, making ordering and concurrency relationships easy to see. An individual request shows the phases for which data is available:
 
 - DNS
 - Connect
@@ -249,39 +249,39 @@ Device/App 分类基于客户端 IP、User-Agent 与 Host 等信息做 best-effo
 - TTFB
 - Download
 
-列表顶部的 Waterfall Overview 支持拖拽选择时间范围，并按请求活动区间筛选列表。请求行不再展示独立 Waterfall 列；DNS、TCP Connect、TLS、TTFB、Download 等阶段耗时统一在请求详情的 `Timing` Tab 中查看。
+The Waterfall Overview at the top of the list supports dragging to select a time range and filters the list by request activity interval. Request rows no longer show a separate Waterfall column; per-phase timings such as DNS, TCP Connect, TLS, TTFB, and Download are shown together in the request detail `Timing` tab.
 
-### 请求右键菜单
+### Request context menu
 
 - `Copy URL`
 - `Copy Hostname`
-- `Copy as cURL`：按需读取请求 Body 后生成命令。
+- `Copy as cURL`: reads the request body on demand and then builds the command.
 - `Focus on this domain`
-- `Clear this request`：只从当前 Renderer 列表移除该项；它不是对 Main 抓包存储的持久删除。
+- `Clear this request`: removes the item only from the current Renderer list; it is not a persistent deletion from the Main capture store.
 
-## 请求详情
+## Request details
 
-选择请求后，详情区域按需加载 Body，避免把大 Body 放入实时列表事件中。
+After you select a request, the detail area loads the body on demand so large bodies are not placed in real-time list events.
 
-| Tab      | 内容                                                                |
-| -------- | ------------------------------------------------------------------- |
-| Headers  | URL、Method、Status、Client Address、Protocol、请求头与响应头       |
-| Payload  | Query 参数、`application/x-www-form-urlencoded` 字段与请求 Body     |
-| Preview  | JSON 折叠树、文本、图片、音频和视频预览；图片支持 Fit/Original size |
-| Response | 原始响应内容，支持 JSON/XML 高亮与复制                              |
-| Cookies  | 请求 `Cookie` 与响应 `Set-Cookie`                                   |
-| Timing   | Start、Duration、DNS、TCP Connect、TLS、TTFB、Download              |
-| Messages | 仅 WebSocket；展示历史与实时 frame、方向、类型和 close 信息         |
+| Tab      | Contents                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| Headers  | URL, Method, Status, Client Address, Protocol, request headers, and response headers            |
+| Payload  | Query parameters, `application/x-www-form-urlencoded` fields, and the request body              |
+| Preview  | Collapsible JSON tree, text, image, audio, and video previews; images support Fit/Original size |
+| Response | Raw response content with JSON/XML highlighting and copying                                     |
+| Cookies  | Request `Cookie` and response `Set-Cookie`                                                      |
+| Timing   | Start, Duration, DNS, TCP Connect, TLS, TTFB, Download                                          |
+| Messages | WebSocket only; shows historical and live frames, direction, type, and close information        |
 
-JSON 预览支持 `Expand All` / `Collapse All`。二进制数据会根据类型显示媒体预览、hex/base64 或大小与编码信息。
+JSON preview supports `Expand All` / `Collapse All`. Binary data is shown as a media preview, hex/base64, or size and encoding information depending on its type.
 
 ### Body Processor
 
-`Settings → Body Processor` 提供按优先级执行的多规则展示转换：规则可新增、删除、编辑、启用/停用并拖拽排序，以 URL 的 hostname 做 Exact 或 JavaScript RegExp 匹配。每条规则分别配置 `HTTP Request`、`HTTP Response`、`Socket Sent`、`Socket Received` 四个 JavaScript 函数体；仅执行第一条已启用、域名匹配且当前方向脚本非空的规则。
+`Settings → Body Processor` provides multi-rule display transformations that run in priority order: rules can be added, deleted, edited, enabled/disabled, and reordered by dragging, matching the URL hostname with Exact or JavaScript RegExp matching. Each rule configures four JavaScript function bodies — `HTTP Request`, `HTTP Response`, `Socket Sent`, and `Socket Received`; only the first enabled rule whose domain matches and whose script for the current direction is non-empty runs.
 
-脚本编辑器使用 CodeMirror 6 提供 JavaScript 高亮和语法状态，可通过 `Format` 使用 Prettier 格式化。`Sample and test` 中的 URL、Method、Status、Body、Headers 与 Socket Opcode 只用于构造一次测试调用的 `context`，不会发起网络请求，也不会修改捕获数据。HTTP 脚本应用于 Payload / Response 文本展示；WebSocket Text/Binary frame 仅在用户展开 frame 时按需处理。转换成功默认显示 Transformed，可切换 Raw / Transformed；失败或返回 `undefined` 时保留原文。
+The script editor uses CodeMirror 6 for JavaScript highlighting and syntax status, and `Format` formats with Prettier. The URL, Method, Status, Body, Headers, and Socket Opcode in `Sample and test` are used only to build the `context` for a single test invocation; they do not make network requests or modify captured data. HTTP scripts apply to Payload / Response text display; WebSocket Text/Binary frames are processed on demand only when the user expands a frame. A successful transformation shows Transformed by default, with Raw / Transformed toggles; on failure or when `undefined` is returned, the original text is kept.
 
-脚本通过 `context` 接收：
+Scripts receive the following via `context`:
 
 ```ts
 {
@@ -303,158 +303,158 @@ JSON 预览支持 `Expand All` / `Collapse All`。二进制数据会根据类型
 }
 ```
 
-返回 `string` 时直接展示；返回可 JSON 序列化的值时格式化为 JSON；返回 `undefined` 表示不转换。运行环境提供 Web Crypto、`TextEncoder` / `TextDecoder`、`URL`、`URLSearchParams`、`atob` / `btoa`，不直接注入 Node/Electron 全局。
+When a `string` is returned it is displayed directly; a JSON-serializable value is formatted as JSON; `undefined` means no transformation. The runtime provides Web Crypto, `TextEncoder` / `TextDecoder`, `URL`, `URLSearchParams`, and `atob` / `btoa`; Node/Electron globals are not injected directly.
 
-Body Processor 在独立 utility process 中完成域名正则匹配和脚本执行，单次超时 1.5 秒；最多 50 条规则，单脚本上限 100 KiB，全部脚本合计上限 1 MiB，输出上限 5 MiB。utility process 与 `node:vm` 用于故障隔离和资源约束，不是执行不可信第三方脚本的安全沙箱，只应运行你信任的本地脚本。它只修改 PacketDetail 的展示副本，不修改代理转发字节、Main/Native 保存的原始抓包或抓包日志。旧版 Request/Response 配置读取时会迁移为一条 RegExp `.*` 规则。
+Body Processor performs hostname regex matching and script execution in a separate utility process with a 1.5-second timeout per invocation; at most 50 rules, a 100 KiB limit per script, a 1 MiB limit for all scripts combined, and a 5 MiB output limit. The utility process and `node:vm` provide fault isolation and resource limits, not a security sandbox for running untrusted third-party scripts; only run local scripts you trust. It modifies only the display copy in PacketDetail, not the bytes the proxy forwards, the original capture stored by Main/Native, or the capture log. Legacy Request/Response configurations are migrated to a single RegExp `.*` rule when read.
 
-窗口宽度小于约 `1100px` 时，详情会替换列表显示；可通过返回按钮或 `Esc` 关闭详情。
+When the window is narrower than about `1100px`, details replace the list; close the details with the back button or `Esc`.
 
-## WebSocket 分析
+## WebSocket analysis
 
-启用 WebSocket 功能后，Flow Capture 会转发并分析 frame，同时保留原始线上字节的转发语义。
+When WebSocket support is enabled, Flow Capture forwards and analyzes frames while preserving the raw wire-byte forwarding semantics.
 
-`Messages` 支持：
+`Messages` supports:
 
-- All / Sent / Received 方向过滤；
-- Text、Binary、Ping、Pong、Continuation、Close；
-- 文本 JSON 树或纯文本显示；
-- Binary hex 与 base64 显示；
-- fragmented message 重组；
-- `permessage-deflate` 展示解压；
-- Close code、reason 和连接 live/closed 状态；
-- 按连接 ID 拉取历史 frame，因此未选中请求期间捕获的 frame 仍可查看。
+- All / Sent / Received direction filtering;
+- Text, Binary, Ping, Pong, Continuation, Close;
+- JSON tree or plain-text display for text frames;
+- Hex and base64 display for binary frames;
+- Fragmented-message reassembly;
+- `permessage-deflate` display decompression;
+- Close code, reason, and live/closed connection status;
+- Historical frames fetched by connection ID, so frames captured while a request was not selected remain viewable.
 
-WebSocket 未关闭时，Timing 中的最终时长会保持实时状态，关闭后再显示完整耗时。
+While a WebSocket is open, the final duration in Timing stays live and shows the complete elapsed time after it closes.
 
-## 抓包日志
+## Capture logs
 
-在 `Settings → Capture Logs` 中可选择把抓包事件保存到磁盘。该功能默认关闭，因为日志可能包含 URL、Header、Cookie、Token、请求体和响应体等敏感信息。
+`Settings → Capture Logs` lets you save capture events to disk. This is off by default because logs may contain sensitive information such as URLs, headers, cookies, tokens, request bodies, and response bodies.
 
-- 开启保存后，从**下一次代理会话**开始写入。
-- 关闭保存时，当前会话会立即停止写入。
-- 默认保留 7 天，可配置为 `1..365` 天。
-- 启动时执行一次过期清理，运行期间每 24 小时再次清理。
-- `Open Folder` 可打开日志目录。
+- When enabled, writing starts with the **next proxy session**.
+- When disabled, the current session stops writing immediately.
+- The default retention is 7 days and can be configured to `1..365` days.
+- Expired logs are cleaned once at startup and again every 24 hours while running.
+- `Open Folder` opens the log directory.
 
-目录结构：
+Directory layout:
 
 ```text
 <userData>/captures/YYYY-MM-DD/session-<startTs>.jsonl
 ```
 
-每行是一个 schema v1 JSON 事件，`kind` 可能为：
+Each line is a schema v1 JSON event; `kind` can be:
 
 - `packet`
 - `ws-frame`
 - `ws-close`
 
-日志保存完整的**已捕获副本**，仍受 Body、WebSocket payload 和队列容量限制。Unix 系统上日志目录和文件使用受限权限。写入队列发生背压或丢行时，顶部捕获健康状态会提示数据不完整。
+Logs store the complete **captured copy** and are still subject to body, WebSocket payload, and queue capacity limits. Log directories and files use restricted permissions on Unix. If the write queue encounters backpressure or drops lines, the top-level capture health status indicates incomplete data.
 
-## 快捷键与菜单
+## Shortcuts and menus
 
-| 操作                 | macOS   | Windows / Linux |
-| -------------------- | ------- | --------------- |
-| Start / Stop Capture | `Cmd+E` | `Ctrl+E`        |
-| Clear All Requests   | `Cmd+K` | `Ctrl+K`        |
-| Focus URL Filter     | `Cmd+F` | `Ctrl+F`        |
-| Settings             | `Cmd+,` | `Ctrl+,`        |
-| 关闭详情或对话框     | `Esc`   | `Esc`           |
+| Action                  | macOS   | Windows / Linux |
+| ----------------------- | ------- | --------------- |
+| Start / Stop Capture    | `Cmd+E` | `Ctrl+E`        |
+| Clear All Requests      | `Cmd+K` | `Ctrl+K`        |
+| Focus URL Filter        | `Cmd+F` | `Ctrl+F`        |
+| Settings                | `Cmd+,` | `Ctrl+,`        |
+| Close details or dialog | `Esc`   | `Esc`           |
 
-Native 菜单还提供：
+Native menus also provide:
 
 - `Capture → Certificate Setup`
 - `File → Open Captures Folder`
 - `View → Reset Filters`
-- 标准缩放与全屏操作
+- Standard zoom and fullscreen actions
 
-Reload 和 DevTools 菜单只在开发环境提供。
+Reload and DevTools menus are available only in development.
 
-## 数据与资源边界
+## Data and resource limits
 
-抓包分析使用有界缓冲，避免长时间运行时内存无限增长：
+Capture analysis uses bounded buffers to avoid unbounded memory growth during long runs:
 
-| 范围                   | 当前限制                                                   |
-| ---------------------- | ---------------------------------------------------------- |
-| 单个请求 Body 捕获预览 | 请求和响应每个方向最多 5 MiB                               |
-| Native packet ring     | 最多 20,000 条 packet，Body 总预算 256 MiB                 |
-| Main PacketStore       | 最多 10,000 条 packet，约 512 MiB 预算                     |
-| WebSocket 历史         | Main 每连接保留 5,000 frame；Renderer 显示最近 2,000 frame |
-| 单个 WebSocket frame   | 协议/内存 guard 为 64 MiB；展示 payload 最多 256 KiB       |
-| WebSocket 重组消息     | 展示缓冲最多 16 MiB                                        |
-| 日志写入队列           | 最多 1,000 行或 32 MiB                                     |
+| Scope                            | Current limit                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| Per-request body capture preview | Up to 5 MiB per direction for requests and responses                                    |
+| Native packet ring               | Up to 20,000 packets with a 256 MiB total body budget                                   |
+| Main PacketStore                 | Up to 10,000 packets with a ~512 MiB budget                                             |
+| WebSocket history                | Main keeps 5,000 frames per connection; the Renderer shows the most recent 2,000 frames |
+| Single WebSocket frame           | Protocol/memory guard of 64 MiB; displayed payload up to 256 KiB                        |
+| Reassembled WebSocket message    | Display buffer up to 16 MiB                                                             |
+| Log write queue                  | Up to 1,000 lines or 32 MiB                                                             |
 
-请求和响应采用流式转发，**5 MiB 是捕获副本的展示上限，不是代理转发 Body 的大小上限**。达到展示上限时内容会被截断，但正常转发不依赖完整抓包副本。
+Requests and responses are forwarded as streams; **5 MiB is the display limit for the captured copy, not a limit on the body size the proxy forwards**. Content is truncated at the display limit, but normal forwarding does not depend on a complete capture copy.
 
-对于完整落入捕获上限的 gzip/deflate 响应，Flow Capture 只对捕获副本解码用于展示，不修改转发给客户端的字节和 Header。完整的图片、音频和视频可编码为预览；其他二进制 Body 通常只保留大小/编码元数据。
+For gzip/deflate responses that fit entirely within the capture limit, Flow Capture decodes only the captured copy for display and does not modify the bytes or headers forwarded to the client. Complete images, audio, and video can be encoded for preview; other binary bodies usually retain only size/encoding metadata.
 
-当旧记录被淘汰、WebSocket 事件或日志行被丢弃、连接负载超过保护阈值时，界面会显示 `Capture incomplete`。此时应尽快停止无关流量、清空列表或重启捕获会话。
+When old records are evicted, WebSocket events or log lines are dropped, or connection load exceeds a guard threshold, the UI shows `Capture incomplete`. When this happens, stop unrelated traffic, clear the list, or restart the capture session as soon as possible.
 
-## 安全说明与已知限制
+## Security notes and known limitations
 
-- `LAN Access` 是显式 opt-in；不要在公共 Wi-Fi、公司共享网络或不可信网段开启。
-- Flow Capture 代理没有客户端认证和访问控制。
-- CA 私钥保存在本机 `~/.flow-capture/`；LAN Setup Page 只分发公共证书。
-- 抓包内容是不可信输入，应用会以 inert text 方式展示，并限制可打开的外链协议；仍不应随意复制执行未知请求中的命令或脚本。
-- 保存到磁盘的日志可能包含凭据和个人数据；仅在确有需要时启用，并妥善清理与保护目录。
-- Certificate pinning、拒绝用户 CA、绕过系统代理的 App 无法通过常规设置完成解密。
-- QUIC/HTTP3 不经过当前 HTTP proxy 路径。
-- Linux 非 GNOME 桌面环境可能无法自动配置系统代理。
-- 当前不提供语言或主题切换。
+- `LAN Access` is an explicit opt-in; do not enable it on public Wi-Fi, corporate shared networks, or untrusted network segments.
+- The Flow Capture proxy has no client authentication or access control.
+- The CA private key is stored locally in `~/.flow-capture/`; the LAN Setup Page distributes only the public certificate.
+- Captured content is untrusted input; the app renders it as inert text and restricts which external link protocols can be opened. Still, do not casually copy and execute commands or scripts from unknown requests.
+- Logs saved to disk may contain credentials and personal data; enable this only when genuinely needed, and clean and protect the directory properly.
+- Apps that use certificate pinning, reject user CAs, or bypass the system proxy cannot be decrypted through the normal setup.
+- QUIC/HTTP3 does not go through the current HTTP proxy path.
+- Linux desktop environments other than GNOME may not support automatic system proxy configuration.
+- Language and theme switching are currently not available.
 
-## 常见问题
+## FAQ
 
-### 点击 Start 后没有任何请求
+### No requests appear after clicking Start
 
-`Start` 只启动监听器。请至少完成一项流量路由设置：
+`Start` only starts the listener. Complete at least one of these traffic-routing setups:
 
-- 开启 `This Computer`；
-- 手动为目标客户端设置 `127.0.0.1:<port>`；
-- 开启 `LAN Access`，并给设备设置界面显示的 LAN 代理地址。
+- Turn on `This Computer`;
+- Manually set `127.0.0.1:<port>` on the target client;
+- Turn on `LAN Access` and configure the device with the LAN proxy address shown in the UI.
 
-### 代理无法启动
+### The proxy fails to start
 
-- 确认端口在 `1..65535` 范围内且未被其他进程占用。
-- macOS/Linux 可使用 `lsof -i :8888` 检查默认端口。
-- 如果明确设置了 `FEATURE_PROXY=false`，移除该变量或改为其他值。
-- 重新运行 `npm run build:native`，确认当前平台的原生模块已生成。
+- Confirm the port is in the `1..65535` range and not already in use by another process.
+- On macOS/Linux, use `lsof -i :8888` to check the default port.
+- If `FEATURE_PROXY=false` is explicitly set, remove the variable or change its value.
+- Re-run `npm run build:native` to confirm the native module for the current platform has been built.
 
-### HTTP 能看到，但 HTTPS/WSS 失败
+### HTTP works but HTTPS/WSS fails
 
-- 确认客户端已安装并信任 Flow Capture CA。
-- 本机客户端需要开启 `Local HTTPS/WSS`；LAN 客户端需要开启 `LAN HTTPS/WSS`。
-- iOS/iPadOS 安装 profile 后还需要开启 full trust。
-- 检查 App 是否使用 certificate pinning、拒绝用户 CA、绕过代理或优先使用 QUIC/HTTP3。
-- 可在 `Certificate Setup… → This Computer` 中运行 HTTPS connection test。
+- Confirm the client has installed and trusts the Flow Capture CA.
+- Local clients need `Local HTTPS/WSS`; LAN clients need `LAN HTTPS/WSS`.
+- On iOS/iPadOS, the profile must also be granted full trust after installation.
+- Check whether the app uses certificate pinning, rejects user CAs, bypasses the proxy, or prefers QUIC/HTTP3.
+- Run the HTTPS connection test under `Certificate Setup… → This Computer`.
 
-### LAN 设备无法连接
+### LAN devices cannot connect
 
-- 确认 `LAN Access` 已开启，且电脑与设备位于同一个可互访的 LAN。
-- 使用向导显示的 LAN IP，不要使用 `127.0.0.1`。
-- 检查主机防火墙是否放行代理端口和临时 Setup Page 端口。
-- 检查 Wi-Fi 是否启用了客户端隔离、访客网络隔离或 VPN 路由。
+- Confirm `LAN Access` is on and that the computer and device are on the same mutually reachable LAN.
+- Use the LAN IP shown by the wizard, not `127.0.0.1`.
+- Check whether the host firewall allows the proxy port and the ephemeral Setup Page port.
+- Check whether Wi-Fi client isolation, guest-network isolation, or VPN routing is enabled.
 
-### 停止后系统代理没有恢复
+### The system proxy is not restored after stopping
 
-Flow Capture 会尽力保存和恢复原配置，但强制结束进程、系统工具失败或权限变化可能导致恢复失败。重新启动 Flow Capture 可触发异常退出恢复流程；必要时在操作系统网络设置中手动关闭代理。
+Flow Capture makes a best-effort attempt to save and restore the original configuration, but forcibly terminating the process, system tool failures, or permission changes can prevent restoration. Restarting Flow Capture can trigger the abnormal-exit recovery flow; if necessary, disable the proxy manually in the operating system's network settings.
 
-### Renderer 崩溃或 GPU 兼容性异常
+### Renderer crashes or GPU compatibility issues
 
-可禁用硬件加速后启动：
+Start with hardware acceleration disabled:
 
 ```bash
 FLOW_CAPTURE_DISABLE_GPU=1 npm run dev
 ```
 
-Windows `cmd.exe`：
+On Windows `cmd.exe`:
 
 ```bat
 set FLOW_CAPTURE_DISABLE_GPU=1
 npm run dev
 ```
 
-## 开发、验证与打包
+## Development, validation, and packaging
 
-### 常用命令
+### Common commands
 
 ```bash
 npm install
@@ -467,7 +467,7 @@ npm test
 npm run build
 ```
 
-Native 代码验证：
+Native code validation:
 
 ```bash
 cd native
@@ -476,9 +476,9 @@ cargo clippy --release -- -D warnings
 cargo test --release
 ```
 
-修改 Rust 后，还应回到仓库根目录运行 `npm run build:native`，验证 N-API 产物生成与复制流程。
+After changing Rust code, return to the repository root and run `npm run build:native` to validate the N-API artifact generation and copy flow.
 
-### 打包
+### Packaging
 
 ```bash
 npm run build:unpack
@@ -487,47 +487,47 @@ npm run build:win
 npm run build:linux
 ```
 
-构建产物位于 `dist/`。Linux 当前配置的目标格式包括 AppImage、snap 和 deb。由于存在原生模块，建议在目标操作系统和目标 CPU 架构上完成构建与打包。
+Build artifacts are placed in `dist/`. The currently configured Linux targets are AppImage, snap, and deb. Because native modules are involved, building and packaging on the target operating system and CPU architecture is recommended.
 
-### Feature flags 与环境变量
+### Feature flags and environment variables
 
-| 变量                         | 行为                                                 |
-| ---------------------------- | ---------------------------------------------------- |
-| `FEATURE_PROXY=false`        | 关闭代理能力及其 IPC 注册；默认开启                  |
-| `FEATURE_WEBSOCKET=false`    | 关闭 frame-level WebSocket 拦截；默认开启            |
-| `LOG_LEVEL`                  | 日志级别配置，默认 `info`                            |
-| `FLOW_CAPTURE_DISABLE_GPU=1` | 禁用 Electron 硬件加速，用于 GPU/Renderer 兼容性排障 |
+| Variable                     | Behavior                                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------- |
+| `FEATURE_PROXY=false`        | Disables proxy functionality and its IPC registration; enabled by default                    |
+| `FEATURE_WEBSOCKET=false`    | Disables frame-level WebSocket interception; enabled by default                              |
+| `LOG_LEVEL`                  | Log level configuration; defaults to `info`                                                  |
+| `FLOW_CAPTURE_DISABLE_GPU=1` | Disables Electron hardware acceleration, used for GPU/Renderer compatibility troubleshooting |
 
-### 签名、Notarization 与更新
+### Signing, notarization, and updates
 
-`electron-builder` 可通过 `CSC_LINK`、`CSC_KEY_PASSWORD` 读取代码签名证书。macOS hardened-runtime entitlements 位于 `build/entitlements.mac.plist`。
+`electron-builder` can read code-signing certificates from `CSC_LINK` and `CSC_KEY_PASSWORD`. macOS hardened-runtime entitlements are in `build/entitlements.mac.plist`.
 
-当前配置中 macOS notarization 为关闭状态，必须显式修改构建配置后，相关 Apple 凭据才会生效。应用目前也未接入运行时自动更新；不要把预留的 publish/update 配置视为已提供的用户功能。
+macOS notarization is disabled in the current configuration; the relevant Apple credentials take effect only after the build configuration is explicitly changed. The app also does not yet integrate runtime auto-update; do not treat the reserved publish/update configuration as a user-facing feature that is already provided.
 
-## 架构与目录
+## Architecture and layout
 
-数据自下而上经过四层：
+Data flows bottom-up through four layers:
 
-1. `native/src/`：napi-rs 原生代理、HTTPS MITM、WebSocket、抓包缓冲与计时。
-2. `src/main/`：原生模块生命周期、PacketStore、日志、设置与 IPC。
-3. `src/preload/`：通过 `contextBridge` 暴露最小类型化 API。
-4. `src/renderer/`：Vanilla TypeScript UI，无前端框架。
+1. `native/src/`: napi-rs native proxy, HTTPS MITM, WebSocket, capture buffers, and timing.
+2. `src/main/`: native module lifecycle, PacketStore, logs, settings, and IPC.
+3. `src/preload/`: a minimal typed API exposed through `contextBridge`.
+4. `src/renderer/`: Vanilla TypeScript UI with no frontend framework.
 
 ```text
 flow-capture/
 ├── src/
-│   ├── main/              # Electron Main：代理生命周期、IPC、设置、日志
-│   ├── preload/           # 类型化 contextBridge API
-│   └── renderer/          # Vanilla TypeScript UI 与相邻测试
+│   ├── main/              # Electron Main: proxy lifecycle, IPC, settings, logs
+│   ├── preload/           # Typed contextBridge API
+│   └── renderer/          # Vanilla TypeScript UI and adjacent tests
 ├── native/
-│   ├── src/               # Rust 代理、MITM CA、捕获存储、WebSocket relay
-│   └── npm/               # napi-rs loader、类型声明与本地产物
-├── docs/                  # 架构和工程知识库
-└── scripts/               # 构建与维护脚本
+│   ├── src/               # Rust proxy, MITM CA, capture store, WebSocket relay
+│   └── npm/               # napi-rs loader, type declarations, and local artifacts
+├── docs/                  # Architecture and engineering knowledge base
+└── scripts/               # Build and maintenance scripts
 ```
 
-## 相关文档
+## Related documents
 
-- [系统架构](docs/architecture.md)
-- [AI 工程知识库](docs/ai/knowledge-base.md)
-- [Agent 工作约定](AGENTS.md)
+- [System architecture](docs/architecture.md)
+- [AI engineering knowledge base](docs/ai/knowledge-base.md)
+- [Agent working agreement](AGENTS.md)

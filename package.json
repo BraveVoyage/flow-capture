@@ -1,7 +1,7 @@
 {
   "name": "flow-capture",
   "version": "1.0.0",
-  "description": "网络流量抓包分析工具",
+  "description": "Cross-platform HTTP/HTTPS/WebSocket traffic capture and analysis tool",
   "main": "./out/main/index.js",
   "author": "Flow Capture Team",
   "homepage": "https://github.com/BraveVoyage/flow-capture",

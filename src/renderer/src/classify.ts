@@ -27,7 +27,7 @@ export interface PacketIdentity {
   deviceIcon: string
   /** Grouping key for the app within a device. Stable for the same app. */
   appId: string
-  /** Auto-derived human label, e.g. "微信 (iOS)", "未知应用 (okhttp)". */
+  /** Auto-derived human label, e.g. "WeChat (iOS)", "Unknown app (okhttp)". */
   appLabel: string
 }
 
@@ -35,14 +35,14 @@ const LOCALHOST_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1', 'localhos
 
 /** Known native-app User-Agent tokens → friendly display names. Extend freely. */
 const KNOWN_APP_NAMES: Record<string, string> = {
-  WeChat: '微信',
-  MicroMessenger: '微信',
+  WeChat: 'WeChat',
+  MicroMessenger: 'WeChat',
   MQQ: 'QQ',
   QQ: 'QQ',
-  Alipay: '支付宝',
-  AlipayClient: '支付宝',
+  Alipay: 'Alipay',
+  AlipayClient: 'Alipay',
   TikTok: 'TikTok',
-  'com.ss.iphone': '抖音',
+  'com.ss.iphone': 'Douyin',
   Instagram: 'Instagram',
   Twitter: 'Twitter',
   WhatsApp: 'WhatsApp'
@@ -126,7 +126,7 @@ function classifyApp(ua: string, host: string): Pick<PacketIdentity, 'appId' | '
     // Browsers first — their UAs also contain "AppName/version" tokens that we
     // must not mistake for a native app.
     const browser = detectBrowser(trimmed)
-    if (browser) return { appId: `browser:${browser}`, appLabel: `${browser} 浏览器` }
+    if (browser) return { appId: `browser:${browser}`, appLabel: browser }
 
     // Generic HTTP stacks carry no app identity — fall back to the host below.
     const generic =
@@ -154,7 +154,7 @@ function classifyApp(ua: string, host: string): Pick<PacketIdentity, 'appId' | '
       const stack = generic[1].toLowerCase()
       return {
         appId: `host:${host || 'unknown'}`,
-        appLabel: host ? `未知应用 (${stack}) · ${host}` : `未知应用 (${stack})`
+        appLabel: host ? `Unknown app (${stack}) · ${host}` : `Unknown app (${stack})`
       }
     }
   }
@@ -162,7 +162,7 @@ function classifyApp(ua: string, host: string): Pick<PacketIdentity, 'appId' | '
   // No / unrecognized UA → subdivide by destination host.
   return {
     appId: `host:${host || 'unknown'}`,
-    appLabel: host ? `未知应用 · ${host}` : '未知应用'
+    appLabel: host ? `Unknown app · ${host}` : 'Unknown app'
   }
 }
 

@@ -315,9 +315,16 @@
     z-index: var(--ui-z-notice);
     top: var(--ui-space-4);
     right: var(--ui-space-4);
+    bottom: auto;
+    left: auto;
     display: grid;
     width: min(380px, calc(100vw - 32px));
+    margin: 0;
+    padding: 0;
     gap: var(--ui-space-2);
+    overflow: visible;
+    border: 0;
+    background: transparent;
     pointer-events: none;
   }
 

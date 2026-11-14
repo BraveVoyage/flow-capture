@@ -29,6 +29,32 @@ describe('NoticeCenter', () => {
     center.destroy()
   })
 
+  it('raises new and existing notices into the top layer above modal dialogs', () => {
+    const center = new NoticeCenter()
+    const container = document.querySelector<HTMLElement>('.ui-notice-center')!
+    const showPopover = vi.fn()
+    const hidePopover = vi.fn()
+    container.showPopover = showPopover
+    container.hidePopover = hidePopover
+
+    center.show('Proxy started')
+    expect(container.popover).toBe('manual')
+    expect(showPopover).toHaveBeenCalledTimes(1)
+
+    const dialog = document.createElement('dialog')
+    document.body.appendChild(dialog)
+    dialog.setAttribute('open', '')
+    dialog.dispatchEvent(new Event('toggle'))
+    expect(hidePopover).toHaveBeenCalledTimes(1)
+    expect(showPopover).toHaveBeenCalledTimes(2)
+
+    center.show('Proxy started')
+    expect(hidePopover).toHaveBeenCalledTimes(2)
+    expect(showPopover).toHaveBeenCalledTimes(3)
+    center.destroy()
+    expect(hidePopover).toHaveBeenCalledTimes(3)
+  })
+
   it('resets the repeat count once the notice is dismissed', () => {
     const center = new NoticeCenter()
     center.show('Proxy started')

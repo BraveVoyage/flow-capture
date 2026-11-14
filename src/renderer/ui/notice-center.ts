@@ -17,12 +17,21 @@ interface NoticeEntry {
 export class NoticeCenter {
   private readonly container: HTMLElement
   private readonly entries = new Map<string, NoticeEntry>()
+  private popoverOpen = false
+  private readonly handleDialogToggle = (event: Event): void => {
+    const target = event.target
+    if (target instanceof HTMLDialogElement && target.open && this.entries.size > 0) {
+      this.showInTopLayer()
+    }
+  }
 
   constructor() {
     this.container = document.createElement('section')
     this.container.className = 'ui-notice-center'
+    this.container.popover = 'manual'
     this.container.setAttribute('aria-label', 'Notifications')
     document.body.appendChild(this.container)
+    document.addEventListener('toggle', this.handleDialogToggle, true)
   }
 
   show(message: string, kind: NoticeKind = 'info'): void {
@@ -31,6 +40,7 @@ export class NoticeCenter {
       existing.count += 1
       existing.text.textContent = existing.count > 1 ? `${message} (×${existing.count})` : message
       this.scheduleAutoDismiss(existing)
+      this.showInTopLayer()
       return
     }
 
@@ -66,6 +76,20 @@ export class NoticeCenter {
       if (oldest === undefined) break
       this.dismiss(this.entries.get(oldest)!)
     }
+    this.showInTopLayer()
+  }
+
+  private showInTopLayer(): void {
+    if (typeof this.container.showPopover !== 'function') return
+    if (this.popoverOpen) this.container.hidePopover()
+    this.container.showPopover()
+    this.popoverOpen = true
+  }
+
+  private hideFromTopLayer(): void {
+    if (!this.popoverOpen) return
+    this.container.hidePopover()
+    this.popoverOpen = false
   }
 
   private scheduleAutoDismiss(entry: NoticeEntry): void {
@@ -79,6 +103,7 @@ export class NoticeCenter {
     entry.timeout = null
     entry.element.remove()
     this.entries.delete(entry.message)
+    if (this.entries.size === 0) this.hideFromTopLayer()
   }
 
   destroy(): void {
@@ -86,6 +111,8 @@ export class NoticeCenter {
       if (entry.timeout !== null) window.clearTimeout(entry.timeout)
     }
     this.entries.clear()
+    document.removeEventListener('toggle', this.handleDialogToggle, true)
+    this.hideFromTopLayer()
     this.container.remove()
   }
 }

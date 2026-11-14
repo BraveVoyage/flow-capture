@@ -105,7 +105,7 @@
     --ui-shadow-popover: 0 12px 32px rgb(15 23 42 / 18%), 0 2px 8px rgb(15 23 42 / 10%);
     --ui-shadow-dialog: 0 24px 64px rgb(15 23 42 / 24%);
     --ui-z-menu: 40;
-    --ui-z-notice: 60;
+    --ui-z-notice: 100;
     --ui-z-dialog: 80;
     --ui-motion-fast: 120ms;
     --ui-motion-normal: 180ms;

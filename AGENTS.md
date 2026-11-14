@@ -24,6 +24,16 @@ A companion MCP path in `src/main/mcp/` exposes retained Main/history data throu
 - Native upstream connections must keep using `connect_upstream` and its timeout/retry policy; do not fall back to a bare `TcpStream::connect`.
 - Rust fields are mapped by napi-rs from `snake_case` to JS `camelCase`. Cross-layer field changes must verify the contract on both sides.
 
+## Commit messages
+
+Follow the commit conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md). At minimum:
+
+- Use Conventional Commits in English: `<type>(<scope>): <subject>`, imperative, lowercase after the colon, at most 72 characters, no trailing period.
+- Use an allowed type (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`) and a lowercase scope naming the affected area (`main`, `preload`, `renderer`, `native`, `ipc`, `proxy`, `mcp`, `ui`, `deps`, ...).
+- Write a detailed body for any non-trivial change: blank line after the subject, wrapped near 72 columns, explaining what changed and why rather than restating the diff.
+- Mark incompatible changes with `!` and a `BREAKING CHANGE:` footer; put issue references in the footer.
+- Keep one logical change per commit, do not leave `WIP`/`fixup!` commits, and do not add AI or tool attribution trailers unless explicitly requested.
+
 ## Key contracts
 
 - Cross-process data types: `src/main/types/proxy.ts`.

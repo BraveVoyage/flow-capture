@@ -591,3 +591,4 @@ flow-capture/
 - [System architecture](docs/architecture.md)
 - [AI engineering knowledge base](docs/ai/knowledge-base.md)
 - [Agent working agreement](AGENTS.md)
+- [Contributing and commit conventions](CONTRIBUTING.md)
